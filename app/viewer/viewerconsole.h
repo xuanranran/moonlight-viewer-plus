@@ -9,6 +9,9 @@
 #include <QTimer>
 #include <QUdpSocket>
 #include <functional>
+#include <memory>
+
+struct evp_pkey_st;
 
 class ViewerConsole final : public QObject
 {
@@ -104,6 +107,9 @@ private:
     QElapsedTimer m_OfferStarted;
     int m_Seconds = 0;
     QString m_OfferId, m_Code;
+    std::shared_ptr<evp_pkey_st> m_OfferKey;
+    QByteArray m_OfferPublic;
+    QStringList m_FailedNonces;
     bool m_AllowPaste = false;
     QString m_Address, m_Id, m_Session, m_Ack, m_Name;
     Status m_Status = NotPaired;

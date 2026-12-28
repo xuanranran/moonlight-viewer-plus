@@ -5833,8 +5833,8 @@
             <translation>裝置憑證已失效，請重新配對</translation>
         </message>
         <message>
-            <source>Check the address and the 12-character pairing code.</source>
-            <translation>請檢查位址和 12 位配對碼</translation>
+            <source>Check the address and the invitation code.</source>
+            <translation>請檢查位址和接入碼</translation>
         </message>
         <message>
             <source>View-only mode</source>
@@ -5903,12 +5903,12 @@ Resuming control releases these keys. Use the overlay menu or web console to ret
             <translation>本機配對碼</translation>
         </message>
         <message>
-            <source>Valid for %1 s. Leaving this page stops discovery.</source>
-            <translation>剩餘 %1 秒。離開此頁後停止探索。</translation>
+            <source>Valid for %1 s. The code expires after 3 incorrect attempts or when you leave this page.</source>
+            <translation>剩餘 %1 秒。輸錯 3 次或離開此頁後，配對碼失效。</translation>
         </message>
         <message>
-            <source>Generate a temporary code to let the web remote find this PC.</source>
-            <translation>產生臨時配對碼，讓遙控網頁找到本機。</translation>
+            <source>Generate a 4-digit code to let the web remote find this PC.</source>
+            <translation>產生 4 位數字配對碼，讓遙控網頁找到本機。</translation>
         </message>
         <message>
             <source>New code</source>

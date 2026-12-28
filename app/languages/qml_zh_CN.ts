@@ -6137,8 +6137,8 @@
             <translation>设备凭据已失效，请重新配对</translation>
         </message>
         <message>
-            <source>Check the address and the 12-character pairing code.</source>
-            <translation>请检查地址和 12 位接入码</translation>
+            <source>Check the address and the invitation code.</source>
+            <translation>请检查地址和接入码</translation>
         </message>
         <message>
             <source>View-only mode</source>
@@ -6207,12 +6207,12 @@ Resuming control releases these keys. Use the overlay menu or web console to ret
             <translation>本机配对码</translation>
         </message>
         <message>
-            <source>Valid for %1 s. Leaving this page stops discovery.</source>
-            <translation>剩余 %1 秒。离开本页后停止发现。</translation>
+            <source>Valid for %1 s. The code expires after 3 incorrect attempts or when you leave this page.</source>
+            <translation>剩余 %1 秒。输错 3 次或离开本页后，配对码失效。</translation>
         </message>
         <message>
-            <source>Generate a temporary code to let the web remote find this PC.</source>
-            <translation>生成临时配对码，让遥控网页发现本机。</translation>
+            <source>Generate a 4-digit code to let the web remote find this PC.</source>
+            <translation>生成 4 位数字配对码，让遥控网页发现本机。</translation>
         </message>
         <message>
             <source>New code</source>

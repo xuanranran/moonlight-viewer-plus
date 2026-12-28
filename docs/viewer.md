@@ -4,7 +4,7 @@
 
 The Windows patch checks the official 6.6.2 x64 build, verifies a backup next to the executable, and replaces only Moonlight.exe. Use your existing shortcut, settings and pairings. Close the app before applying or restoring. Restore the original before an upstream update. The stream title ends in Moonlight V+ so the older assistant will not attach twice.
 
-In Settings → Viewer & Web, Moonlight shows a temporary pairing code and UDP port. Open the web console on a phone or tablet, discover the computer and enter the code. Use HTTP only on a trusted LAN. The console uses TCP 18796 and UDP 18797 by default. The client prefers UDP 18798. Pairing stops after five minutes or on leaving the page.
+In Settings → Viewer & Web, an unpaired PC shows a four-digit code and UDP port. Open the updated web console on a phone or tablet, discover the computer and enter all four digits, including leading zeros. The code expires after two minutes, three incorrect attempts, successful pairing, regeneration or leaving the page. Existing pairings and web logins continue to work. Use HTTP only on a trusted LAN. The console uses TCP 18796 and UDP 18797 by default. The client prefers UDP 18798.
 
 View-only mode blocks forwarded input. It retains native title-bar actions and the F6–F11 viewer controls. The first overlay menu item toggles viewing and control. The console sends named commands. Input actions require control mode and a focused stream. Clipboard typing also requires local opt-in. The remote page never receives the client's clipboard.
 

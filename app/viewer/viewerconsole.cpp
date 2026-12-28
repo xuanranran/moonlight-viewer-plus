@@ -9,11 +9,16 @@
 #include <QNetworkInterface>
 #include <QNetworkProxy>
 #include <QNetworkReply>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QUuid>
 #include <QUrl>
 #include <QSet>
+
+#include <openssl/evp.h>
+#include <openssl/rsa.h>
+#include <openssl/x509.h>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -22,6 +27,55 @@
 
 namespace {
 constexpr int ResponseLimit = 8192;
+constexpr int OfferSeconds = 120;
+constexpr int PinDigits = 4;
+constexpr int MaxPinFailures = 3;
+constexpr int ProofKeyBytes = 32;
+
+// A four-digit approval code must never serve as the HMAC or device key.
+// This one-use key is unrelated to the user's game streaming identity.
+using KeyContext = std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)>;
+std::shared_ptr<EVP_PKEY> createOfferKey(QByteArray& publicKey)
+{
+    KeyContext ctx(EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr), EVP_PKEY_CTX_free);
+    EVP_PKEY* raw = nullptr;
+    if (!ctx || EVP_PKEY_keygen_init(ctx.get()) <= 0 ||
+        EVP_PKEY_CTX_set_rsa_keygen_bits(ctx.get(), 2048) <= 0 ||
+        EVP_PKEY_keygen(ctx.get(), &raw) <= 0)
+        return {};
+    std::shared_ptr<EVP_PKEY> key(raw, EVP_PKEY_free);
+    const int size = i2d_PUBKEY(raw, nullptr);
+    if (size <= 0)
+        return {};
+    QByteArray der(size, '\0');
+    auto* out = reinterpret_cast<unsigned char*>(der.data());
+    if (i2d_PUBKEY(raw, &out) != size)
+        return {};
+    publicKey = der.toBase64();
+    return key;
+}
+
+QByteArray openChallenge(EVP_PKEY* key, const QByteArray& sealed)
+{
+    if (!key || sealed.size() != EVP_PKEY_size(key))
+        return {};
+    KeyContext ctx(EVP_PKEY_CTX_new(key, nullptr), EVP_PKEY_CTX_free);
+    if (!ctx || EVP_PKEY_decrypt_init(ctx.get()) <= 0 ||
+        EVP_PKEY_CTX_set_rsa_padding(ctx.get(), RSA_PKCS1_OAEP_PADDING) <= 0 ||
+        EVP_PKEY_CTX_set_rsa_oaep_md(ctx.get(), EVP_sha256()) <= 0 ||
+        EVP_PKEY_CTX_set_rsa_mgf1_md(ctx.get(), EVP_sha256()) <= 0)
+        return {};
+    QByteArray plain(sealed.size(), '\0');
+    size_t length = plain.size();
+    if (EVP_PKEY_decrypt(ctx.get(), reinterpret_cast<unsigned char*>(plain.data()), &length,
+                         reinterpret_cast<const unsigned char*>(sealed.constData()),
+                         sealed.size()) <= 0 ||
+        length != PinDigits + ProofKeyBytes)
+        return {};
+    plain.resize(int(length));
+    return plain;
+}
+
 QString hostSetting(const QString& id)
 {
     return "viewer/hosts/" + QString::fromLatin1(id.toUtf8().toHex()) + "/watch";
@@ -110,7 +164,7 @@ ViewerConsole::ViewerConsole(QObject* parent) : QObject(parent)
     connect(&m_PollTimer, &QTimer::timeout, this, &ViewerConsole::poll);
     connect(&m_AnnounceTimer, &QTimer::timeout, this, [this] { announce("hello", {}, m_Port); });
     connect(&m_Countdown, &QTimer::timeout, this, [this] {
-        m_Seconds = qMax(0, 300 - int(m_OfferStarted.elapsed() / 1000));
+        m_Seconds = qMax(0, OfferSeconds - int(m_OfferStarted.elapsed() / 1000));
         if (!m_Seconds) {
             stopOffering();
             return;
@@ -511,10 +565,7 @@ bool lanEndpoint(const QHostAddress& ip)
 
 QString ViewerConsole::pairingCode() const
 {
-    return m_Code.isEmpty() ? QString()
-                            : QStringLiteral("%1-%2-%3")
-                                  .arg(m_Code.left(4), m_Code.mid(4, 4), m_Code.mid(8))
-                                  .toUpper();
+    return m_Code;
 }
 
 QString ViewerConsole::localEndpoints() const
@@ -542,10 +593,17 @@ void ViewerConsole::startOffering()
         setStatus(PairingFailed);
         return;
     }
+    m_OfferKey = createOfferKey(m_OfferPublic);
+    if (!m_OfferKey) {
+        m_Udp.close();
+        setStatus(PairingFailed);
+        return;
+    }
     m_OfferId = QUuid::createUuid().toString(QUuid::Id128);
-    m_Code = QUuid::createUuid().toString(QUuid::Id128).left(12);
+    m_Code = QStringLiteral("%1").arg(QRandomGenerator::system()->bounded(10000), PinDigits, 10,
+                                      QLatin1Char('0'));
     m_OfferStarted.start();
-    m_Seconds = 300;
+    m_Seconds = OfferSeconds;
     m_Countdown.start(1000);
     setStatus(NotPaired);
     emit statusChanged();
@@ -560,6 +618,9 @@ void ViewerConsole::stopOffering()
     m_Countdown.stop();
     m_Code.clear();
     m_OfferId.clear();
+    m_OfferKey.reset();
+    m_OfferPublic.clear();
+    m_FailedNonces.clear();
     m_Udp.close();
     m_Seconds = 0;
     emit statusChanged();
@@ -571,9 +632,10 @@ void ViewerConsole::sendOffer(const QHostAddress& address, quint16 port, const Q
     if (m_Code.isEmpty() || !m_Udp.localPort())
         return;
     // An offer only identifies a temporary pairing window. It never grants control.
-    QJsonObject p{ { "protocol", "MLC/1" }, { "kind", "offer" },
-                   { "id", m_OfferId },     { "nonce", challenge },
-                   { "name", m_Name },      { "localPort", int(m_Udp.localPort()) } };
+    QJsonObject p{ { "protocol", "MLC/1" },    { "kind", "offer" },
+                   { "id", m_OfferId },        { "nonce", challenge },
+                   { "pinDigits", PinDigits }, { "publicKey", QString::fromLatin1(m_OfferPublic) },
+                   { "name", m_Name },         { "localPort", int(m_Udp.localPort()) } };
     m_Udp.writeDatagram(QJsonDocument(p).toJson(QJsonDocument::Compact), address, port);
 }
 
@@ -604,7 +666,7 @@ void ViewerConsole::advertise()
 void ViewerConsole::handlePairing(const QNetworkDatagram& packet)
 {
     if (packet.data().size() > 1024 || packet.senderPort() < 1024 ||
-        !lanEndpoint(packet.senderAddress()) || m_OfferStarted.elapsed() >= 300000 ||
+        !lanEndpoint(packet.senderAddress()) || m_OfferStarted.elapsed() >= OfferSeconds * 1000 ||
         m_Code.isEmpty() || m_Joining || paired())
         return;
     const auto p = QJsonDocument::fromJson(packet.data()).object();
@@ -618,24 +680,35 @@ void ViewerConsole::handlePairing(const QNetworkDatagram& packet)
     if (p.value("kind").toString() != "connect" || p.value("id").toString() != m_OfferId)
         return;
     const auto addr = p.value("server").toString();
-    if (!validAddress(addr) || QHostAddress(QUrl(addr).host()) != packet.senderAddress())
+    if (!validAddress(addr) || QHostAddress(QUrl(addr).host()) != packet.senderAddress() ||
+        m_FailedNonces.contains(nonce) || !hexText(p.value("mac").toString(), 64))
         return;
+    const auto sealed = QByteArray::fromBase64(p.value("sealed").toString().toLatin1(),
+                                               QByteArray::AbortOnBase64DecodingErrors);
+    const auto plain = openChallenge(m_OfferKey.get(), sealed);
+    if (plain.isEmpty())
+        return;
+    const auto proofKey = plain.mid(PinDigits);
     const QByteArray suffix =
         "\n" + m_OfferId.toLatin1() + "\n" + nonce.toLatin1() + "\n" + addr.toLatin1();
     const auto sign = [&](const QByteArray& kind) {
-        return QMessageAuthenticationCode::hash("MLC/1\n" + kind + suffix, m_Code.toLatin1(),
+        return QMessageAuthenticationCode::hash("MLC/1\n" + kind + suffix, proofKey,
                                                 QCryptographicHash::Sha256)
             .toHex();
     };
     const auto mac = p.value("mac").toString().toLatin1();
     const auto expected = sign("connect");
-    if (mac.size() != expected.size())
+    if (mac.size() != expected.size() ||
+        CRYPTO_memcmp(mac.constData(), expected.constData(), expected.size()) != 0)
         return;
-    unsigned int difference = 0;
-    for (int i = 0; i < mac.size(); ++i)
-        difference |= static_cast<unsigned char>(mac[i] ^ expected[i]);
-    if (difference)
+    if (CRYPTO_memcmp(plain.constData(), m_Code.toLatin1().constData(), PinDigits) != 0) {
+        m_FailedNonces.append(nonce);
+        if (m_FailedNonces.size() >= MaxPinFailures) {
+            stopOffering();
+            setStatus(PairingFailed);
+        }
         return;
+    }
     const QJsonObject body{ { "name", m_Name },
                             { "offer", m_OfferId },
                             { "nonce", nonce },

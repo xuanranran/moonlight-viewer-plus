@@ -29,7 +29,7 @@ Column {
         case ViewerConsole.Online: return qsTr("Connected")
         case ViewerConsole.Retrying: return qsTr("Offline. Reconnecting…")
         case ViewerConsole.Rejected: return qsTr("Device credentials expired. Pair again.")
-        case ViewerConsole.InvalidPairing: return qsTr("Check the address and the 12-character pairing code.")
+        case ViewerConsole.InvalidPairing: return qsTr("Check the address and the invitation code.")
         case ViewerConsole.PairingFailed:
             return qsTr("Pairing failed. Generate a new code and try again.")
         default: return ""
@@ -85,8 +85,8 @@ Column {
         SettingsRow {
             title: qsTr("Pairing code for this PC")
             description: ViewerConsole.remaining > 0
-                ? qsTr("Valid for %1 s. Leaving this page stops discovery.").arg(ViewerConsole.remaining)
-                : qsTr("Generate a temporary code to let the web remote find this PC.")
+                ? qsTr("Valid for %1 s. The code expires after 3 incorrect attempts or when you leave this page.").arg(ViewerConsole.remaining)
+                : qsTr("Generate a 4-digit code to let the web remote find this PC.")
             applicable: !ViewerConsole.paired
             Row {
                 spacing: Theme.spaceMd
