@@ -9,6 +9,7 @@
 struct PerfStatsSample
 {
     bool hasVideo = false; // 收到帧且解码器尺寸已知
+    bool hdrVideo = false; // Active host transfer mode, independent of client HDR preferences.
     int videoWidth = 0;
     int videoHeight = 0;
     double totalFps = 0;

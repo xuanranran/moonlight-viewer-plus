@@ -3,6 +3,10 @@
 #include "overlayrasterwindow.h"
 #include "overlaywindowpolicy.h"
 #include "perfstatssample.h"
+#include "viewer/statsstrip.h"
+#ifdef Q_OS_WIN32
+#include "viewer/winstatssurface.h"
+#endif
 
 #include <QFont>
 #include <QJsonObject>
@@ -14,9 +18,9 @@
 // anchor 是六处固定位置，layout 是水平/垂直排列。
 struct PerfStatsBarConfig
 {
-    int fontPixels = 18;
-    int fieldGap = 10;
-    int transparency = 60;
+    int fontPixels = 15;
+    int fieldGap = 24;
+    int transparency = 7;
     bool enabled = false;
     bool compact = false;
     QString language = QStringLiteral("en");
@@ -43,7 +47,8 @@ public:
 
     // 主线程调用。
     void setConfig(const PerfStatsBarConfig& config);
-    void updateGeometry(int parentX, int parentY, int parentW, int parentH);
+    void updateGeometry(int parentX, int parentY, int parentW, int parentH,
+                        const QRect& nativeBounds = {});
     void setDisplayed(bool displayed);
 
 signals:
@@ -58,13 +63,7 @@ private slots:
     void applyPendingSample();
 
 private:
-    struct Field
-    {
-        QString id;
-        QString label;
-        QString value;
-        QString unit;
-    };
+    using Field = StatsStrip::Field;
 
     // 一段同字体的文字，gap 是它和下一段之间的距离
     struct Run
@@ -92,6 +91,11 @@ private:
     bool m_RepaintPending = false; // 仅主线程：update() 已排队，paintOverlay 尚未执行
 
     int m_ParentX = 0, m_ParentY = 0, m_ParentW = 0, m_ParentH = 0;
+    QRect m_NativeBounds;
+    QImage m_Strip;
+#ifdef Q_OS_WIN32
+    WinStatsSurface m_Surface;
+#endif
     QFont m_ValueFont;
     QFont m_BoldFont;   // 延迟、码率、耗时：旧版的 **粗体**
     QFont m_MediumFont; // Mbps：旧版的 {16}

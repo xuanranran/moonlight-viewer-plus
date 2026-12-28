@@ -5,6 +5,8 @@
 #include <QFontMetricsF>
 #include <QFontDatabase>
 #include <QHideEvent>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QPainter>
 #include <QThread>
 
@@ -97,10 +99,6 @@ void OverlayStatsBar::applyPendingSample()
         return;
     }
     relayout();
-    if (!isVisible()) {
-        show();
-        raise();
-    }
 }
 
 void OverlayStatsBar::setConfig(const PerfStatsBarConfig& config)
@@ -112,8 +110,13 @@ void OverlayStatsBar::setConfig(const PerfStatsBarConfig& config)
     relayout();
 }
 
-void OverlayStatsBar::updateGeometry(int parentX, int parentY, int parentW, int parentH)
+void OverlayStatsBar::updateGeometry(int parentX, int parentY, int parentW, int parentH,
+                                     const QRect& nativeBounds)
 {
+    if (m_ParentX == parentX && m_ParentY == parentY && m_ParentW == parentW &&
+        m_ParentH == parentH && m_NativeBounds == nativeBounds)
+        return;
+    m_NativeBounds = nativeBounds;
     m_ParentX = parentX;
     m_ParentY = parentY;
     m_ParentW = parentW;
@@ -128,15 +131,13 @@ void OverlayStatsBar::setDisplayed(bool displayed)
     }
     m_Displayed = displayed;
     if (displayed) {
-        if (!m_HasSample) {
-            // 首个采样到达前不显示空壳，避免开流时闪一个只有 V+ 的空框。
-            return;
-        }
         relayout();
-        show();
-        raise();
     } else {
+#ifdef Q_OS_WIN32
+        m_Surface.hide();
+#endif
         hide();
+        m_RepaintPending = false;
     }
 }
 
@@ -309,7 +310,7 @@ QList<OverlayStatsBar::Run> OverlayStatsBar::fieldRuns(const Field& field) const
 
 void OverlayStatsBar::relayout()
 {
-    if (!m_Displayed || m_ParentW <= 0 || m_ParentH <= 0) {
+    if (!m_Displayed || !m_HasSample || m_ParentW <= 0 || m_ParentH <= 0) {
         return;
     }
 
@@ -319,6 +320,59 @@ void OverlayStatsBar::relayout()
 
     const QList<Field> fields = buildFields();
     const bool vertical = m_Config.layout == QLatin1String("vertical");
+    const QString anchor = resolveAnchor();
+    m_Strip = {};
+    if (fields.isEmpty()) {
+        m_Lines.clear();
+#ifdef Q_OS_WIN32
+        m_Surface.hide();
+#endif
+        hide();
+        m_RepaintPending = false;
+        return;
+    }
+
+    if (!vertical) {
+        QRect logical(m_ParentX, m_ParentY, m_ParentW, m_ParentH);
+        QScreen* monitor = QGuiApplication::screenAt(logical.center());
+        if (!monitor)
+            monitor = screen();
+        const qreal ratio = monitor ? monitor->devicePixelRatio() : devicePixelRatio();
+        const QPoint origin = monitor ? monitor->geometry().topLeft() : QPoint();
+        const QRect pixels =
+            m_NativeBounds.isValid()
+                ? m_NativeBounds
+                : QRect(origin + (logical.topLeft() - origin) * ratio, logical.size() * ratio);
+        QFont digits;
+        if (!overlayFontFamily().isEmpty())
+            digits.setFamily(overlayFontFamily());
+        m_Strip = StatsStrip::render(fields, digits, pixels.width(), pixels.height(),
+                                     m_Config.fontPixels, m_Config.fieldGap, m_Config.transparency);
+#ifdef Q_OS_WIN32
+        if (QGuiApplication::platformName() == QStringLiteral("windows") && !m_Strip.isNull()) {
+            QPoint pos = pixels.topLeft();
+            const int left = pixels.width() - m_Strip.width();
+            if (anchor.endsWith(QLatin1Char('c')))
+                pos.rx() += left / 2;
+            else if (anchor.endsWith(QLatin1Char('r')))
+                pos.rx() += left;
+            if (anchor.startsWith(QLatin1Char('b')))
+                pos.ry() += pixels.height() - m_Strip.height();
+            if (m_Surface.present(m_Strip, pos, m_PaintSample.hdrVideo)) {
+                // A native surface and the QRasterWindow must never overlap.
+                if (isVisible())
+                    hide();
+                m_RepaintPending = false;
+                return;
+            }
+        }
+#endif
+        if (!m_Strip.isNull())
+            m_Strip.setDevicePixelRatio(ratio);
+    }
+#ifdef Q_OS_WIN32
+    m_Surface.hide();
+#endif
 
     QList<QList<Run>> lines;
     if (vertical) {
@@ -334,12 +388,6 @@ void OverlayStatsBar::relayout()
     }
 
     int maxLineWidth = 0;
-    const bool hasFields = !fields.isEmpty();
-    if (!hasFields) {
-        m_Lines.clear();
-        requestRepaint();
-        return;
-    }
     for (const QList<Run>& line : lines) {
         int w = 0;
         for (const Run& run : line) {
@@ -356,10 +404,12 @@ void OverlayStatsBar::relayout()
     // 位置按锚点贴宿主边缘，同旧文字覆盖层（顶部居中、紧贴上沿）。
     const int marginY = 0;
     const int marginX = 0;
-    const int winW = qMin(kPadding * 2 + maxLineWidth, m_ParentW);
-    const int winH = qMin(kPadding * 2 + contentH, m_ParentH);
-
-    const QString anchor = resolveAnchor();
+    const int winW = qMin(m_Strip.isNull() ? kPadding * 2 + maxLineWidth
+                                           : qCeil(m_Strip.width() / m_Strip.devicePixelRatio()),
+                          m_ParentW);
+    const int winH = qMin(m_Strip.isNull() ? kPadding * 2 + contentH
+                                           : qCeil(m_Strip.height() / m_Strip.devicePixelRatio()),
+                          m_ParentH);
     int x = m_ParentX + marginX;
     int y = m_ParentY + marginY;
     if (anchor.contains(QLatin1Char('c'))) {
@@ -376,6 +426,10 @@ void OverlayStatsBar::relayout()
     m_Lines = lines;
     setGeometry(QRect(x, y, winW, winH));
     requestRepaint();
+    if (!isVisible()) {
+        show();
+        raise();
+    }
 }
 
 void OverlayStatsBar::requestRepaint()
@@ -404,6 +458,10 @@ void OverlayStatsBar::paintOverlay(QPainter& painter)
 
     painter.setCompositionMode(QPainter::CompositionMode_Source);
     painter.fillRect(0, 0, width(), height(), Qt::transparent);
+    if (!m_Strip.isNull()) {
+        painter.drawImage(QPoint(0, 0), m_Strip);
+        return;
+    }
     if (m_Lines.isEmpty())
         return;
     painter.setCompositionMode(QPainter::CompositionMode_SourceOver);

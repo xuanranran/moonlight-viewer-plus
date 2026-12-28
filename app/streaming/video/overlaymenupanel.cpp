@@ -140,9 +140,9 @@ OverlayMenuPanel::OverlayMenuPanel(QWindow* parent, OverlayWindowMode windowMode
     // Keep QIcon instances alive so Qt can cache rasterizations for each DPI.
     for (const QString& name :
          { QStringLiteral("tb-settings"), QStringLiteral("menu-position"),
-           QStringLiteral("menu-bitrate"), QStringLiteral("menu-files"),
-           QStringLiteral("cat-peripherals"), QStringLiteral("cat-input"),
-           QStringLiteral("cat-display"), QStringLiteral("cat-audio"),
+           QStringLiteral("menu-view"), QStringLiteral("menu-bitrate"),
+           QStringLiteral("menu-files"), QStringLiteral("cat-peripherals"),
+           QStringLiteral("cat-input"), QStringLiteral("cat-display"), QStringLiteral("cat-audio"),
            QStringLiteral("menu-microphone"), QStringLiteral("cat-gamepad"),
            QStringLiteral("menu-close"), QStringLiteral("menu-next"), QStringLiteral("tb-back") }) {
         m_MenuIcons.insert(name, QIcon(QStringLiteral(":/res/fluent/%1.svg").arg(name)));
@@ -230,10 +230,11 @@ void OverlayMenuPanel::buildMenuLevels()
     // === Level 0: Top-level categories ===
     MenuLevel top;
     top.title = tr("Overlay Menu");
-    top.items.push_back({tr("Quick Actions"), QString(),  MenuItemType::SubMenu,
-                         MenuAction::MenuActionMax, 1, true, false, false});
-    top.items.push_back({tr("Menu Position"), QString(), MenuItemType::SubMenu,
-                         MenuAction::MenuActionMax, 3, true, false, false});
+    top.items.push_back({ m_Watching ? tr("Resume control") : tr("View only"),
+                          m_Watching ? QStringLiteral("F8") : QString(), MenuItemType::Action,
+                          MenuAction::ToggleWatching, 0, true, false, true });
+    top.items.push_back({ tr("Quick Actions"), QString(), MenuItemType::SubMenu,
+                          MenuAction::MenuActionMax, 1, true, false, false });
     top.items.push_back({tr("Bitrate"),       QString(),  MenuItemType::SubMenu,
                          MenuAction::MenuActionMax, 2, true, false, false});
     const bool separatorAfterHostFiles =
@@ -264,13 +265,8 @@ void OverlayMenuPanel::buildMenuLevels()
                          MenuItemType::Action,
                          MenuAction::OpenStylusReplayPanel, 0, true, false, true});
 #endif
-    if (m_Watching) {
-        top.items.push_back({ tr("Resume control"), QStringLiteral("F8"), MenuItemType::Action,
-                              MenuAction::ToggleWatching, 0, true, false, false });
-    } else {
-        top.items.push_back({ tr("Mouse"), QString(), MenuItemType::SubMenu,
-                              MenuAction::MenuActionMax, 4, true, false, false });
-    }
+    top.items.push_back({ tr("Mouse"), QString(), MenuItemType::SubMenu, MenuAction::MenuActionMax,
+                          4, !m_Watching, false, false });
     top.items.push_back({ tr("Toggle Fullscreen"),
                           m_Watching                    ? QStringLiteral("F11")
                           : m_FullscreenShortcutEnabled ? ShortcutText::streaming(Qt::Key_X)
@@ -285,6 +281,8 @@ void OverlayMenuPanel::buildMenuLevels()
                           true,
                           false,
                           false });
+    top.items.push_back({ tr("Menu Position"), QString(), MenuItemType::SubMenu,
+                          MenuAction::MenuActionMax, 3, true, false, false });
     top.items.push_back({ tr("Microphone"), QString(), MenuItemType::Toggle,
                           MenuAction::ToggleMicrophone, 0, !m_Watching, m_MicrophoneEnabled,
                           !m_HasGamepads }); // separator if no gamepad item follows
@@ -1066,7 +1064,10 @@ void OverlayMenuPanel::repositionWindow()
         m_TitleHeight + 2 * m_Padding + (m_HasGamepads ? kGamepadHintBarHeight : 0);
     const int available = qMax(0, qpH - chromeHeight);
     const int preferredRowHeight = m_CurrentLevel == VolumeLevel ? 56 : NormalRowHeight;
-    m_ItemHeight = qBound(CompactRowHeight, available / qMax(1, itemCount), preferredRowHeight);
+    // One extra top-level action. Keep Disconnect visible at 400 logical
+    // pixels even with both the USB and controller entries present.
+    const int minimumRowHeight = m_CurrentLevel == 0 ? CompactRowHeight - 1 : CompactRowHeight;
+    m_ItemHeight = qBound(minimumRowHeight, available / qMax(1, itemCount), preferredRowHeight);
     m_VisibleRows = qMin(itemCount, qMax(1, available / m_ItemHeight));
     m_FirstRow = qBound(0, m_FirstRow, itemCount - m_VisibleRows);
     const int menuHeight = chromeHeight + m_VisibleRows * m_ItemHeight;
@@ -1360,12 +1361,15 @@ void OverlayMenuPanel::paintOverlay(QPainter& p)
     const auto& items = level.items;
     int contentTop = titleH + m_Padding;
 
-    auto iconForItem = [](const MenuItem& item) -> QString {
+    auto iconForItem = [this](const MenuItem& item) -> QString {
         if (item.type == MenuItemType::SubMenu) {
             switch (item.targetLevel) {
-            case 1: return QStringLiteral("tb-settings");
-            case 2: return QStringLiteral("menu-bitrate");
-            case 3: return QStringLiteral("menu-position");
+            case 1:
+                return QStringLiteral("tb-settings");
+            case 2:
+                return QStringLiteral("menu-bitrate");
+            case 3:
+                return QStringLiteral("menu-position");
             case 4:
                 return QStringLiteral("cat-input");
             case VolumeLevel:
@@ -1376,17 +1380,24 @@ void OverlayMenuPanel::paintOverlay(QPainter& p)
         }
         switch (item.action) {
         case MenuAction::ToggleWatching:
-            return QStringLiteral("cat-input");
-        case MenuAction::ToggleFullScreen: return QStringLiteral("cat-display");
-        case MenuAction::ShowHostFiles: return QStringLiteral("menu-files");
-        case MenuAction::ToggleMicrophone: return QStringLiteral("menu-microphone");
-        case MenuAction::ToggleGamepadMouse: return QStringLiteral("cat-gamepad");
+            return m_Watching ? QStringLiteral("cat-input") : QStringLiteral("menu-view");
+        case MenuAction::ToggleFullScreen:
+            return QStringLiteral("cat-display");
+        case MenuAction::ShowHostFiles:
+            return QStringLiteral("menu-files");
+        case MenuAction::ToggleMicrophone:
+            return QStringLiteral("menu-microphone");
+        case MenuAction::ToggleGamepadMouse:
+            return QStringLiteral("cat-gamepad");
         case MenuAction::Quit:
-        case MenuAction::QuitAndExit: return QStringLiteral("menu-close");
+        case MenuAction::QuitAndExit:
+            return QStringLiteral("menu-close");
 #ifdef MOONLIGHT_ENABLE_FUNCTION_TESTS
-        case MenuAction::OpenStylusReplayPanel: return QStringLiteral("tb-settings");
+        case MenuAction::OpenStylusReplayPanel:
+            return QStringLiteral("tb-settings");
 #endif
-        default: return {};
+        default:
+            return {};
         }
     };
 

@@ -48,9 +48,13 @@ INCLUDEPATH += $$OUT_PWD/generated
 TEMPLATE = app
 
 INCLUDEPATH += $$PWD/../moonlight-common-c
-SOURCES += viewer/viewerconsole.cpp viewer/viewersession.cpp viewer/viewerkeys.cpp
-HEADERS += viewer/viewerconsole.h viewer/viewerkeys.h
-win32: LIBS += -lcrypt32
+SOURCES += viewer/viewerconsole.cpp viewer/viewersession.cpp viewer/viewerkeys.cpp viewer/statsstrip.cpp
+HEADERS += viewer/viewerconsole.h viewer/viewerkeys.h viewer/statsstrip.h
+win32 {
+    LIBS += -lcrypt32 -ldcomp
+    SOURCES += viewer/winstatssurface.cpp
+    HEADERS += viewer/winstatssurface.h
+}
 
 include(../file-mapping/file-mapping.pri)
 

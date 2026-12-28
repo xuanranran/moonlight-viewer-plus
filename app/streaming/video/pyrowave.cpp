@@ -326,6 +326,7 @@ void PyrowaveVideoDecoder::updatePerformanceOverlay(uint64_t nowUs)
         sample.totalFps = total / elapsedSeconds;
         sample.codec =
             QStringLiteral("PyroWave %1").arg(QString::fromLatin1(m_ColorContract.label));
+        sample.hdrVideo = m_ColorContract.hdrMode != 0 && LiGetCurrentHostDisplayHdrMode();
         sample.enhancement = VideoEnhancement::getInstance().isVideoEnhancementEnabled();
         sample.receivedFps = received / elapsedSeconds;
         sample.decodedFps = decoded / elapsedSeconds;

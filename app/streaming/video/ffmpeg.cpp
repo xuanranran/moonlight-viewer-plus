@@ -897,6 +897,7 @@ PerfStatsSample FFmpegVideoDecoder::buildPerfStatsSample(VIDEO_STATS& stats)
     }
     sample.totalFps = stats.totalFps;
     sample.codec = videoCodecString();
+    sample.hdrVideo = (m_VideoFormat & VIDEO_FORMAT_MASK_10BIT) && LiGetCurrentHostDisplayHdrMode();
     sample.enhancement = m_VideoEnhancement->isVideoEnhancementEnabled();
     sample.receivedFps = stats.receivedFps;
     sample.decodedFps = stats.decodedFps;

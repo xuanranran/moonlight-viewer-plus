@@ -2,6 +2,7 @@
 
 #include "settings/streamingpreferences.h"
 #include "streaming/video/perfstatscatalog.h"
+#include "viewer/viewerconsole.h"
 
 #include <QGuiApplication>
 #include <QPoint>
@@ -77,6 +78,8 @@ void PerfStatsPreview::start(QQuickWindow* host, const QString& language)
     // 设置页里的任何改动都即时反映到屏幕上的统计条
     StreamingPreferences* prefs = StreamingPreferences::get();
     m_Prefs = prefs;
+    connect(&ViewerConsole::instance(), &ViewerConsole::preferencesChanged, this,
+            &PerfStatsPreview::applyConfig);
     connect(prefs, &StreamingPreferences::perfStatsCompactChanged, this,
             &PerfStatsPreview::applyConfig);
     connect(prefs, &StreamingPreferences::perfStatsAnchorChanged, this,
@@ -110,6 +113,8 @@ void PerfStatsPreview::stop()
     }
 
     m_Timer.stop();
+    disconnect(&ViewerConsole::instance(), &ViewerConsole::preferencesChanged, this,
+               &PerfStatsPreview::applyConfig);
     if (m_Host != nullptr) {
         disconnect(m_Host, nullptr, this, nullptr);
     }
@@ -164,6 +169,10 @@ void PerfStatsPreview::applyConfig()
     config.order = PerfStatsCatalog::resolveOrder(prefs->perfStatsOrder);
     config.hidden = PerfStatsCatalog::resolveHidden(prefs->perfStatsHidden);
     config.overrides = PerfStatsCatalog::parseOverrides(prefs->perfStatsNames);
+    const auto& viewer = ViewerConsole::instance();
+    config.fontPixels = viewer.fontPixels();
+    config.fieldGap = viewer.gapPixels();
+    config.transparency = viewer.transparency();
     m_Bar->setConfig(config);
 }
 

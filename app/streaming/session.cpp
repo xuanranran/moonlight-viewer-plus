@@ -3571,14 +3571,35 @@ void Session::updatePerfStatsBarGeometry()
 
     const bool displayed = m_PerfStatsBarEnabled.load(std::memory_order_relaxed) &&
                            isStreamingWindowVisible() && isStreamingWindowFocused();
-    m_PerfStatsBar->setDisplayed(displayed);
     if (displayed) {
         const QRect parentRect = qtOverlayButtonBounds();
         if (parentRect.isValid()) {
+            QRect nativeBounds;
+#ifdef Q_OS_WIN32
+            // Use the SDL client area in physical pixels. In particular, never
+            // place the statistics window above the caption or resize frame.
+            SDL_SysWMinfo info{};
+            SDL_VERSION(&info.version);
+            if (SDL_GetWindowWMInfo(m_Window, &info) && info.subsystem == SDL_SYSWM_WINDOWS) {
+                RECT client{};
+                POINT origin{};
+                HWND window = info.info.win.window;
+                if (GetClientRect(window, &client) && ClientToScreen(window, &origin)) {
+                    nativeBounds = QRect(origin.x, origin.y, client.right, client.bottom);
+                    if (nativeBounds.isValid() && m_InputHandler && isStreamingWindowFullscreen()) {
+                        const auto video =
+                            m_InputHandler->getVideoRegion(client.right, client.bottom);
+                        nativeBounds =
+                            QRect(origin.x + video.x, origin.y + video.y, video.w, video.h);
+                    }
+                }
+            }
+#endif
             m_PerfStatsBar->updateGeometry(parentRect.x(), parentRect.y(), parentRect.width(),
-                                           parentRect.height());
+                                           parentRect.height(), nativeBounds);
         }
     }
+    m_PerfStatsBar->setDisplayed(displayed);
 }
 
 bool Session::supportsSunshineCursorShortcut() const
@@ -6573,7 +6594,7 @@ DispatchDeferredCleanup:
     // Destroy the Qt performance stats bar
     if (m_PerfStatsBar) {
         m_PerfStatsBarEnabled.store(false, std::memory_order_relaxed);
-        m_PerfStatsBar->hide();
+        m_PerfStatsBar->setDisplayed(false);
         delete m_PerfStatsBar;
         m_PerfStatsBar = nullptr;
     }

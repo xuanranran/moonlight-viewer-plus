@@ -19,7 +19,9 @@ The client blocks forwarding keyboard, mouse, touch, stylus and controller input
 | F10 | Toggle statistics or bring the window forward if statistics are already enabled in the background |
 | F11 | Switch between fullscreen and windowed mode |
 
-Windows global shortcuts are registered during viewing only. If another program owns a shortcut, the client can use it only when the window receives the corresponding key event. After resuming control, the upstream shortcuts work as usual. To return to viewing, use **Overlay Menu → Quick Actions → View only** or the web console.
+Windows global shortcuts are registered during viewing only. If another program owns a shortcut, the client can use it only when the window receives the corresponding key event. After resuming control, the upstream shortcuts work as usual. The first item in the overlay menu switches between **View only** and **Resume control**. Quick Actions and the web console also retain their existing controls.
+
+The horizontal statistics strip uses fixed columns, rounded labels and mint values. The default compact Chinese layout measures 1034 × 36 physical pixels and shrinks proportionally in narrow windows. On Windows, the strip uses bright scRGB text when both the current stream and the display are in HDR mode. The settings preview follows the font size, spacing and background transparency chosen in the web console.
 
 ## Connect a console
 
