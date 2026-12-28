@@ -5939,6 +5939,10 @@ Resuming control releases these keys. Use the overlay menu or web console to ret
             <translation>本機接收網頁的功能指令。請僅在可信任的區域網路使用 HTTP。</translation>
         </message>
         <message>
+            <source>Cannot read or save the web pairing. Check your account and folder permissions.</source>
+            <translation>無法讀寫網頁配對資訊，請檢查目前帳戶和資料夾權限。</translation>
+        </message>
+        <message>
             <source>Pairing failed. Generate a new code and try again.</source>
             <translation>配對失敗，請重新產生配對碼後再試。</translation>
         </message>

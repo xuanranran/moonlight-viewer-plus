@@ -39,6 +39,7 @@ public:
         Retrying,
         Rejected,
         InvalidPairing,
+        ProfileError,
         PairingFailed
     };
     Q_ENUM(Status)
@@ -87,6 +88,8 @@ signals:
     void pairingTimeChanged();
 
 private:
+    void loadPairing(bool startup);
+    bool savePairing(bool enabled);
     void connectConsole();
     void requestEnrollment(const QString& addr, const QString& endpoint, const QJsonObject& body);
     void sendOffer(const QHostAddress& address, quint16 port, const QString& challenge = {});
@@ -114,6 +117,8 @@ private:
     QString m_Address, m_Id, m_Session, m_Ack, m_Name;
     Status m_Status = NotPaired;
     QByteArray m_Key;
+    QString m_ProfilePath;
+    QByteArray m_ProfileSnapshot;
     int m_Port = 18797;
     bool m_Auto = true, m_Enabled = false, m_Joining = false, m_AckOK = false;
     int m_Delay = 10, m_Font = 15, m_Gap = 24, m_Transparency = 7;

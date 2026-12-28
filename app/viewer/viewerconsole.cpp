@@ -1,9 +1,13 @@
 #include "viewerconsole.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileSystemWatcher>
 #include <QHostInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QLockFile>
 #include <QMessageAuthenticationCode>
 #include <QNetworkDatagram>
 #include <QNetworkInterface>
@@ -11,7 +15,9 @@
 #include <QNetworkReply>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QUuid>
 #include <QUrl>
 #include <QSet>
@@ -151,14 +157,6 @@ ViewerConsole::ViewerConsole(QObject* parent) : QObject(parent)
     m_Name = QHostInfo::localHostName().left(48);
     if (m_Name.isEmpty())
         m_Name = QStringLiteral("Viewer PC");
-    m_Address = s.value("viewer/server").toString();
-    m_Id = s.value("viewer/id").toString();
-    m_Port = s.value("viewer/udp", 18797).toInt();
-    if (validAddress(m_Address) && hexText(m_Id, 32)) {
-        m_Key = protect(s.value("viewer/device").toByteArray(), false);
-        if (!hexText(QString::fromLatin1(m_Key), 64))
-            m_Key.clear();
-    }
     m_Network.setProxy(QNetworkProxy::NoProxy);
     m_PollTimer.setSingleShot(true);
     connect(&m_PollTimer, &QTimer::timeout, this, &ViewerConsole::poll);
@@ -191,9 +189,156 @@ ViewerConsole::ViewerConsole(QObject* parent) : QObject(parent)
                 announce("reply", nonce.toLatin1(), datagram.senderPort());
         }
     });
-    m_Status = paired() ? Paused : NotPaired;
-    if (paired() && s.value("viewer/enabled", false).toBool())
-        setEnabled(true);
+#ifdef Q_OS_WIN
+    // Explorer and packaged launchers can see different HKCU overlays. Keep
+    // the installed client's pairing in the same per-user directory as Qt's
+    // window placement file. Portable builds deliberately keep their own INI.
+    if (QSettings::defaultFormat() == QSettings::NativeFormat) {
+        const auto dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+        if (dir.isEmpty() || !QDir().mkpath(dir)) {
+            setStatus(ProfileError);
+            return;
+        }
+        m_ProfilePath = QDir(dir).filePath(QStringLiteral("web-remote.dat"));
+        auto* watcher = new QFileSystemWatcher(this);
+        connect(watcher, &QFileSystemWatcher::directoryChanged, this,
+                [this] { loadPairing(false); });
+        if (!watcher->addPath(dir)) {
+            auto* refresh = new QTimer(this);
+            connect(refresh, &QTimer::timeout, this, [this] { loadPairing(false); });
+            refresh->start(3000);
+        }
+    }
+#endif
+    loadPairing(true);
+}
+
+void ViewerConsole::loadPairing(bool startup)
+{
+    QString addr, id;
+    QByteArray key;
+    int port = 18797;
+    bool enabled = false;
+    bool migrate = false;
+    const auto fail = [this] {
+        stop();
+        m_Key.clear();
+        m_Id.clear();
+        m_Address.clear();
+        setStatus(ProfileError);
+        emit statusChanged();
+    };
+    QFile file(m_ProfilePath);
+    if (!m_ProfilePath.isEmpty() && file.exists()) {
+        if (!file.open(QIODevice::ReadOnly) || file.size() <= 0 || file.size() > ResponseLimit)
+            return fail();
+        const auto snapshot = file.read(ResponseLimit);
+        file.close();
+        if (snapshot == m_ProfileSnapshot && !startup && m_Status != ProfileError)
+            return;
+        const auto obj = QJsonDocument::fromJson(protect(snapshot, false)).object();
+        if (obj["version"].toInt() != 1 || !obj["paired"].isBool())
+            return fail();
+        if (obj["paired"].toBool()) {
+            addr = obj["server"].toString();
+            id = obj["id"].toString();
+            key = obj["device"].toString().toLatin1();
+            port = obj["udp"].toInt(-1);
+            enabled = obj["enabled"].toBool();
+            if (!validAddress(addr) || !hexText(id, 32) || !hexText(QString::fromLatin1(key), 64) ||
+                (port != 0 && (port < 1024 || port > 65535)))
+                return fail();
+        }
+        m_ProfileSnapshot = snapshot;
+    } else if (startup) {
+        // Import R3/R4 once. A saved unpaired state takes priority over any
+        // stale registry data, including a private copy left by a launcher.
+        QSettings s;
+        addr = s.value("viewer/server").toString();
+        id = s.value("viewer/id").toString();
+        port = s.value("viewer/udp", 18797).toInt();
+        if (!s.value("viewer/device").toByteArray().isEmpty()) {
+            key = protect(s.value("viewer/device").toByteArray(), false);
+            if (!validAddress(addr) || !hexText(id, 32) || !hexText(QString::fromLatin1(key), 64) ||
+                (port != 0 && (port < 1024 || port > 65535)))
+                return fail();
+            enabled = s.value("viewer/enabled", false).toBool();
+            migrate = !m_ProfilePath.isEmpty();
+        }
+    } else if (m_ProfileSnapshot.isEmpty()) {
+        return;
+    } else {
+        return fail();
+    }
+    stop();
+    m_Address = addr;
+    m_Id = id;
+    m_Key = key;
+    m_Port = port;
+    if (migrate && !savePairing(enabled))
+        return fail();
+    if (paired() && enabled)
+        connectConsole();
+    else
+        setStatus(paired() ? Paused : NotPaired);
+    emit statusChanged();
+}
+
+bool ViewerConsole::savePairing(bool enabled)
+{
+    if (m_ProfilePath.isEmpty()) {
+#ifdef Q_OS_WIN
+        if (QSettings::defaultFormat() == QSettings::NativeFormat)
+            return false;
+#endif
+        QSettings s;
+        if (paired()) {
+            const auto device = protect(m_Key, true);
+#ifdef Q_OS_WIN
+            if (device.isEmpty())
+                return false;
+#endif
+            s.setValue("viewer/device", device);
+            s.setValue("viewer/id", m_Id);
+            s.setValue("viewer/server", m_Address);
+            s.setValue("viewer/udp", m_Port);
+            s.setValue("viewer/enabled", enabled);
+        } else {
+            for (const char* k : { "server", "id", "device", "udp", "enabled" })
+                s.remove(QStringLiteral("viewer/") + k);
+        }
+        s.sync();
+        return s.status() == QSettings::NoError;
+    }
+    // Prevent a stale window from re-enabling a pairing that another window
+    // has just removed. Save an explicit unpaired record instead of deleting it.
+    QLockFile lock(m_ProfilePath + QStringLiteral(".lock"));
+    if (!lock.tryLock(500))
+        return false;
+    QFile previous(m_ProfilePath);
+    if (previous.exists()) {
+        if (!previous.open(QIODevice::ReadOnly) ||
+            previous.read(ResponseLimit + 1) != m_ProfileSnapshot)
+            return false;
+        previous.close();
+    } else if (!m_ProfileSnapshot.isEmpty()) {
+        return false;
+    }
+    QJsonObject obj{ { "version", 1 }, { "paired", paired() } };
+    if (paired()) {
+        obj["server"] = m_Address;
+        obj["id"] = m_Id;
+        obj["device"] = QString::fromLatin1(m_Key);
+        obj["udp"] = m_Port;
+        obj["enabled"] = enabled;
+    }
+    const auto snapshot = protect(QJsonDocument(obj).toJson(QJsonDocument::Compact), true);
+    QSaveFile file(m_ProfilePath);
+    if (snapshot.isEmpty() || !file.open(QIODevice::WriteOnly) ||
+        file.write(snapshot) != snapshot.size() || !file.commit())
+        return false;
+    m_ProfileSnapshot = snapshot;
+    return true;
 }
 
 bool ViewerConsole::validAddress(const QString& text)
@@ -270,10 +415,13 @@ void ViewerConsole::forget()
     m_Address.clear();
     m_Key.clear();
     m_Id.clear();
-    QSettings s;
-    for (const char* key : { "server", "id", "device", "udp", "enabled" })
-        s.remove(QStringLiteral("viewer/") + key);
-    setStatus(NotPaired);
+    const bool saved = savePairing(false);
+    if (saved && !m_ProfilePath.isEmpty()) {
+        QSettings legacy;
+        for (const char* key : { "server", "id", "device", "udp", "enabled" })
+            legacy.remove(QStringLiteral("viewer/") + key);
+    }
+    setStatus(saved ? NotPaired : ProfileError);
     emit statusChanged();
 }
 void ViewerConsole::enroll(const QString& input, QString code)
@@ -321,12 +469,6 @@ void ViewerConsole::requestEnrollment(const QString& addr, const QString& endpoi
         m_Id = id;
         m_Key = key.toLatin1();
         m_Port = port;
-        QSettings s;
-        s.setValue("viewer/device", protect(m_Key, true));
-        s.setValue("viewer/id", id);
-        s.setValue("viewer/server", m_Address);
-        s.setValue("viewer/udp", port);
-        s.sync();
         setEnabled(true);
     });
 }
@@ -335,7 +477,11 @@ void ViewerConsole::setEnabled(bool value)
     if (m_Joining || value == m_Enabled || (value && !paired()))
         return;
     stop();
-    QSettings().setValue("viewer/enabled", value);
+    if (!savePairing(value)) {
+        setStatus(ProfileError);
+        emit statusChanged();
+        return;
+    }
     if (value)
         connectConsole();
     else
@@ -585,7 +731,7 @@ QString ViewerConsole::localEndpoints() const
 
 void ViewerConsole::startOffering()
 {
-    if (paired() || m_Joining || m_Enabled)
+    if (paired() || m_Joining || m_Enabled || m_Status == ProfileError)
         return;
     stopOffering();
     if (!m_Udp.bind(QHostAddress::AnyIPv4, 18798, QUdpSocket::DontShareAddress) &&

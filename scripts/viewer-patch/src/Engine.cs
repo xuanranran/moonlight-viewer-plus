@@ -179,9 +179,13 @@ namespace MoonlightPatch
     internal sealed class PatchEngine : IDisposable
     {
         internal const string Executable = "Moonlight.exe";
-        // R3 can be upgraded in place only when its verified upstream backup
-        // is still available. Never create a delta from a patched executable.
-        private const string PreviousClient = "2817ab6023172cbfa51fc6abbc963778585bef2a05125ff622288f0a1f8dd269";
+        // Only upgrade known clients with a verified upstream backup.
+        // Never apply the delta to a patched executable.
+        private static bool PreviousClient(string digest)
+        {
+            return digest == "2817ab6023172cbfa51fc6abbc963778585bef2a05125ff622288f0a1f8dd269" || // R3
+                   digest == "f115873b6a7f6deaf659f4512fd6b7f4933dae84c4755530c09c30fae6ecb166";   // R4
+        }
         internal static string Official { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                                                             "Moonlight Game Streaming", "Moonlight.exe"); } }
         internal static string ShortVersion { get { return Release.Version.EndsWith(".0") ?
@@ -257,7 +261,7 @@ namespace MoonlightPatch
                 if (c.Machine != "invalid") c.Version = Bytes.VersionOf(path);
                 if (c.Hash == Release.TargetHash) { c.State = "installed"; return c; }
                 if (c.Machine != "x64") { c.State = "platform"; return c; }
-                bool upgrade = c.Hash == PreviousClient && HasBackup(path);
+                bool upgrade = PreviousClient(c.Hash) && HasBackup(path);
                 if ((!upgrade && !Release.Supported.Contains(c.Hash)) || c.Version != Release.Version) {
                     c.State = "unmatched"; return c;
                 }
@@ -307,7 +311,7 @@ namespace MoonlightPatch
             Bytes.NoLinks(path);
             var check=Inspect(path,null);
             if (!check.Ready) return 20;
-            if (restore && check.State=="ready" && check.Hash!=PreviousClient)return 0;
+            if (restore && check.State=="ready" && !PreviousClient(check.Hash))return 0;
             if (!restore && check.State=="installed")return 0;
             if (Running())return 23;
             string backup=BackupPath(path);
@@ -322,7 +326,7 @@ namespace MoonlightPatch
                 target=File.ReadAllBytes(backup);
                 if(!Release.Supported.Contains(Bytes.Digest(target)))return 24;
             }else{
-                bool upgrade=check.Hash==PreviousClient;
+                bool upgrade=PreviousClient(check.Hash);
                 if(upgrade && !HasBackup(path))return 24;
                 var source=upgrade ? File.ReadAllBytes(backup) : original;
                 string sourceHash=Bytes.Digest(source);

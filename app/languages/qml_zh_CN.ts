@@ -6243,6 +6243,10 @@ Resuming control releases these keys. Use the overlay menu or web console to ret
             <translation>本机接收网页的功能指令。请仅在可信局域网使用 HTTP。</translation>
         </message>
         <message>
+            <source>Cannot read or save the web pairing. Check your account and folder permissions.</source>
+            <translation>无法读写网页配对信息，请检查当前账户和文件夹权限。</translation>
+        </message>
+        <message>
             <source>Pairing failed. Generate a new code and try again.</source>
             <translation>配对失败，请刷新配对码后重试。</translation>
         </message>

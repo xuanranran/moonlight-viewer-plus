@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 90
     env:
       CI_VERSION: '6.6.2'
-      VIEWER_REVISION: '4'
+      VIEWER_REVISION: '5'
       VIEWER_BASE: 57b79789ae236e03d58909eeed16e2c87dbe89fb
       STOCK_SHA256: c2276ed4cabad18586bb7adeeab6b112e72c3533bc42221e409aa138e44a8e30
       LINK: /INCREMENTAL:NO

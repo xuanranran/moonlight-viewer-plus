@@ -30,6 +30,8 @@ Column {
         case ViewerConsole.Retrying: return qsTr("Offline. Reconnecting…")
         case ViewerConsole.Rejected: return qsTr("Device credentials expired. Pair again.")
         case ViewerConsole.InvalidPairing: return qsTr("Check the address and the invitation code.")
+        case ViewerConsole.ProfileError:
+            return qsTr("Cannot read or save the web pairing. Check your account and folder permissions.")
         case ViewerConsole.PairingFailed:
             return qsTr("Pairing failed. Generate a new code and try again.")
         default: return ""
@@ -87,7 +89,7 @@ Column {
             description: ViewerConsole.remaining > 0
                 ? qsTr("Valid for %1 s. The code expires after 3 incorrect attempts or when you leave this page.").arg(ViewerConsole.remaining)
                 : qsTr("Generate a 4-digit code to let the web remote find this PC.")
-            applicable: !ViewerConsole.paired
+            applicable: !ViewerConsole.paired && ViewerConsole.status !== ViewerConsole.ProfileError
             Row {
                 spacing: Theme.spaceMd
                 Label {
