@@ -6,6 +6,7 @@
 #include "keyboardstate.h"
 #include "mackeymapping.h"
 #include "mousemodestatus.h"
+#include "viewerinput.h"
 
 #define VK_0 0x30
 #define VK_A 0x41
@@ -74,6 +75,22 @@ QVariantList SdlInputHandler::streamingKeyboardShortcuts(bool hasDesktopEnvironm
         });
     }
     return rows;
+}
+
+bool SdlInputHandler::pasteClipboardText()
+{
+    if (ViewerInput::watching() || !SDL_HasClipboardText())
+        return false;
+    char* text = SDL_GetClipboardText();
+    if (!text)
+        return false;
+    QByteArray utf8(text);
+    SDL_free(text);
+    if (utf8.isEmpty())
+        return false;
+    utf8.replace("\r\n", "\n");
+    raiseAllKeys();
+    return LiSendUtf8TextEvent(utf8.constData(), static_cast<unsigned int>(utf8.size())) == 0;
 }
 
 void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
@@ -178,38 +195,9 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
         break;
 
     case KeyComboPasteText:
-    {
-        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
-                    "Detected type clipboard text combo");
-
-        // Force raise all keys to ensure that none of them interfere
-        // with the text we're going to type.
-        raiseAllKeys();
-
-        char* text;
-        if (SDL_HasClipboardText() && (text = SDL_GetClipboardText()) != nullptr) {
-            // Sending both CR and LF will lead to two newlines in the destination for
-            // each newline in the source, so we fix up any CRLFs into just a single LF.
-            for (char* c = text; *c != 0; c++) {
-                if (*c == '\r' && *(c + 1) == '\n') {
-                    // We're using strlen() rather than strlen() - 1 since we need to add 1
-                    // to copy the null terminator which is not included in strlen()'s count.
-                    memmove(c, c + 1, strlen(c));
-                }
-            }
-
-            // Send this text to the PC
-            LiSendUtf8TextEvent(text, (unsigned int)strlen(text));
-
-            // SDL_GetClipboardText() allocates, so we must free
-            SDL_free((void*)text);
-        }
-        else {
-            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
-                        "No text in clipboard to paste!");
-        }
+        if (!pasteClipboardText())
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Clipboard text could not be sent");
         break;
-    }
 
     case KeyComboTogglePointerRegionLock:
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,

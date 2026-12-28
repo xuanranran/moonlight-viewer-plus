@@ -8,9 +8,9 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Moonlight Viewer+ Patch Manager")]
-[assembly: AssemblyProduct("Moonlight Viewer+ Patch Manager")]
-[assembly: AssemblyDescription("Offline side-by-side update utility for Moonlight Viewer+")]
+[assembly: AssemblyTitle("Moonlight V+ Patch Manager")]
+[assembly: AssemblyProduct("Moonlight V+ Patch Manager")]
+[assembly: AssemblyDescription("In-place patch and rollback utility for Moonlight V+")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
 
@@ -42,15 +42,13 @@ namespace MoonlightPatch
             try {
                 using (var engine = new PatchEngine()) {
                     if (args[0] == "--check" && (args.Length == 2 || args.Length == 3)) c = engine.Inspect(args[1],null);
-                    else if (args[0] == "--generate" && (args.Length == 3 || args.Length == 4))
-                        c = engine.Generate(args[1], args[2], null);
-                    else if (args[0] == "--verify" && args.Length == 2)
-                        return engine.Verify(args[1],false) ? 0 : 22;
+                    else if ((args[0]=="--apply" || args[0]=="--restore") && args.Length==2)
+                        return engine.Install(args[1],args[0]=="--restore");
                     else return 64;
                 }
             } catch (Exception e) { c.Fail(e); }
             string report = c.Report();
-            if ((args[0]=="--check" && args.Length==3) || (args[0]=="--generate" && args.Length==4)) {
+            if (args[0]=="--check" && args.Length==3) {
                 string output = args[args.Length-1];
                 if (!output.EndsWith(".txt",StringComparison.OrdinalIgnoreCase)) return 64;
                 Bytes.WriteNew(output,Encoding.UTF8.GetBytes(report));
@@ -66,7 +64,7 @@ namespace MoonlightPatch
                 if (args.Length > 0) return RunCLI(args);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                using (var mutex = new Mutex(false, @"Local\MoonlightViewerPlusPatchManager")) {
+                using (var mutex = new Mutex(false, @"Local\MoonlightVPlusNativePatcher")) {
                     bool own = false;
                     try { own=mutex.WaitOne(0); } catch (AbandonedMutexException) { own=true; }
                     if (!own) return 0;
@@ -77,7 +75,7 @@ namespace MoonlightPatch
             } catch (Exception e) {
                 if (args.Length==0) {
                     try { MessageBox.Show(new Language(null)["startup"] + "\n" + e.GetType().Name,
-                         "Moonlight Viewer+",MessageBoxButtons.OK,MessageBoxIcon.Warning); } catch { }
+                         "Moonlight V+",MessageBoxButtons.OK,MessageBoxIcon.Warning); } catch { }
                 }
                 return 21;
             }

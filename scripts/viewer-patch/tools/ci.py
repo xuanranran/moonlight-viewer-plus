@@ -43,7 +43,7 @@ def prepare():
         z.extractall(stock.parent)
     commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", "app",
                                       "moonlight-common-c", "scripts/build-viewer.ps1"], cwd=root).decode().strip()
-    python("tools/make_patch.py", "--stock", stock, "--target", out / f"Moonlight-ViewerPlus-{version}-Windows-x64.zip",
+    python("tools/make_patch.py", "--stock", stock, "--target", out / f"Moonlight-VPlus-{version}-R{revision}-Windows-x64.zip",
            "--version", version + ".0", "--revision", revision, "--base", base, "--viewer", commit)
     python("tools/export_source.py", root)
     shutil.copyfile(root / "LICENSE", kit / "source" / "UPSTREAM-LICENSE.txt")
@@ -51,15 +51,28 @@ def prepare():
 
 
 def verify():
-    trial = temp / "patch-verification"
-    report = temp / "verification.txt"
-    result = subprocess.run([str(manager), "--generate", str(stock), str(trial), str(report)], timeout=300)
-    if report.exists():
-        print(report.read_text(encoding="utf-8"))
-    result.check_returncode()
     info = json.loads((kit / "build" / "manifest.json").read_text(encoding="utf-8"))
-    if digest(trial / "MoonlightViewerPlus.exe") != info["targetHash"] or digest(stock) != info["supported"][0]:
-        raise SystemExit("Round-trip validation failed")
+    # Test installation and reversible restoration on the pinned official
+    # runtime. Neither the user's installed files nor their settings are inputs.
+    trial = temp / "patch-verification"
+    shutil.copytree(stock.parent,trial)
+    exe = trial / "Moonlight.exe"
+    original = digest(stock)
+    def invoke(mode):
+        subprocess.run([str(manager),mode,str(exe)],check=True,timeout=300)
+    invoke("--apply")
+    if digest(exe) != info["targetHash"] or digest(stock) != original:
+        raise SystemExit("Patch did not match expected program")
+    invoke("--apply")
+    if digest(exe) != info["targetHash"]:
+        raise SystemExit("Repeated application changed the program")
+    result = subprocess.run([str(exe), "--version"], cwd=trial, capture_output=True, timeout=45)
+    result.check_returncode()
+    print("Cloud-built Moonlight on original runtime",result.stdout.decode("utf-8","replace").strip())
+    invoke("--restore")
+    if digest(exe) != original or digest(stock) != original:
+        raise SystemExit("Original restore mismatch")
+    print("PASS apply twice, start and restore the original program")
     info.update(buildCommit=os.environ["GITHUB_SHA"], runId=os.environ["GITHUB_RUN_ID"], managerSha256=digest(manager))
     (out / "build-info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
     with zipfile.ZipFile(out / f"Moonlight-PatchManager-{version}-R{revision}-x64.zip","w",8) as z:

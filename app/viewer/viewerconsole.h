@@ -3,6 +3,7 @@
 #include <QElapsedTimer>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
+#include <QNetworkDatagram>
 #include <QPointer>
 #include <QQueue>
 #include <QTimer>
@@ -20,6 +21,10 @@ class ViewerConsole final : public QObject
     Q_PROPERTY(bool busy READ busy NOTIFY statusChanged)
     Q_PROPERTY(int discoveryPort READ discoveryPort NOTIFY statusChanged)
     Q_PROPERTY(int delay READ delay WRITE setDelay NOTIFY preferencesChanged)
+    Q_PROPERTY(bool allowPaste READ allowPaste WRITE setAllowPaste NOTIFY preferencesChanged)
+    Q_PROPERTY(QString pairingCode READ pairingCode NOTIFY statusChanged)
+    Q_PROPERTY(QString localEndpoints READ localEndpoints NOTIFY statusChanged)
+    Q_PROPERTY(int remaining READ remaining NOTIFY pairingTimeChanged)
 public:
     enum Status
     {
@@ -44,6 +49,13 @@ public:
     Status status() const { return m_Status; }
     int discoveryPort() const { return m_Udp.localPort(); }
     int delay() const { return m_Delay; }
+    bool allowPaste() const { return m_AllowPaste; }
+    void setAllowPaste(bool enable);
+    QString pairingCode() const;
+    QString localEndpoints() const;
+    int remaining() const { return m_Seconds; }
+    Q_INVOKABLE void startOffering();
+    Q_INVOKABLE void stopOffering();
     int fontPixels() const { return m_Font; }
     int gapPixels() const { return m_Gap; }
     int transparency() const { return m_Transparency; }
@@ -69,9 +81,14 @@ public:
 signals:
     void statusChanged();
     void preferencesChanged();
+    void pairingTimeChanged();
 
 private:
     void connectConsole();
+    void requestEnrollment(const QString& addr, const QString& endpoint, const QJsonObject& body);
+    void sendOffer(const QHostAddress& address, quint16 port, const QString& challenge = {});
+    void advertise();
+    void handlePairing(const QNetworkDatagram& packet);
     void stop();
     void setStatus(Status status);
     void poll();
@@ -83,6 +100,11 @@ private:
     QPointer<QNetworkReply> m_Active;
     QUdpSocket m_Udp;
     QTimer m_PollTimer, m_AnnounceTimer;
+    QTimer m_Countdown;
+    QElapsedTimer m_OfferStarted;
+    int m_Seconds = 0;
+    QString m_OfferId, m_Code;
+    bool m_AllowPaste = false;
     QString m_Address, m_Id, m_Session, m_Ack, m_Name;
     Status m_Status = NotPaired;
     QByteArray m_Key;

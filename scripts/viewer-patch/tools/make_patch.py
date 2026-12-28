@@ -1,4 +1,4 @@
-"""Create a read-only-source, side-by-side patch from known upstream builds and a clean Viewer+ ZIP."""
+"""Create an exact-version main-program patch from known upstream builds and a clean Moonlight V+ ZIP."""
 import argparse
 import ctypes as ct
 from ctypes import wintypes as win
@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
-MAIN = "MoonlightViewerPlus.exe"
+MAIN = "Moonlight.exe"
 FOLDERS = {"EasyTier-Strict", "iconengines", "imageformats", "multimedia", "networkinformation",
            "platforms", "qml", "styles", "tls", "translations"}
 CORE = {MAIN, "moonlight-clipboard-helper.exe", "LICENSE", "portable.dat", "gamecontrollerdb.txt"}
@@ -102,7 +102,7 @@ def main():
     used = set()
     with zipfile.ZipFile(args.target) as viewer, zipfile.ZipFile(BUILD / "payload.zip", "w") as pack:
         prefix = viewer.namelist()[0].split("/", 1)[0] + "/"
-        if not prefix.startswith("Moonlight-ViewerPlus-"):
+        if not prefix.startswith("Moonlight-VPlus-"):
             raise SystemExit("Expected the clean portable Viewer+ export")
         target = viewer.read(prefix + MAIN)
         if not target.startswith(b"MZ") or target in binaries:

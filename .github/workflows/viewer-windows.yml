@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 90
     env:
       CI_VERSION: '6.6.2'
-      VIEWER_REVISION: '2'
+      VIEWER_REVISION: '3'
       VIEWER_BASE: 57b79789ae236e03d58909eeed16e2c87dbe89fb
       STOCK_SHA256: c2276ed4cabad18586bb7adeeab6b112e72c3533bc42221e409aa138e44a8e30
       LINK: /INCREMENTAL:NO
@@ -41,6 +41,11 @@ jobs:
         uses: ./.github/actions/setup-windows
         with:
           arch: x64
+      - name: Compile the Simplified and Traditional Chinese resources
+        shell: pwsh
+        run: |
+          & "$env:QT_ROOT_DIR\bin\lrelease.exe" app/languages/qml_zh_CN.ts app/languages/qml_zh_TW.ts
+          if ($LASTEXITCODE) { throw 'Qt translation build failed' }
       - name: Build portable client
         shell: cmd
         run: |
@@ -56,7 +61,7 @@ jobs:
           $dir=Join-Path $env:RUNNER_TEMP 'viewer-portable'
           $out=Join-Path $env:GITHUB_WORKSPACE 'artifacts'
           New-Item -Type Directory -Path $out -Force | Out-Null
-          $name="Moonlight-ViewerPlus-$env:CI_VERSION-Windows-x64"
+          $name="Moonlight-VPlus-$env:CI_VERSION-R$env:VIEWER_REVISION-Windows-x64"
           $env:VIEWER_OUTPUT=$dir
           $env:VIEWER_NAME=$name
           @'
@@ -65,7 +70,7 @@ jobs:
           import os
           base=Path(os.environ['VIEWER_OUTPUT'])
           name=os.environ['VIEWER_NAME']
-          for key in ['MoonlightViewerPlus.exe','moonlight-clipboard-helper.exe','portable.dat','Qt6Core.dll','SDL2.dll','SDL3.dll','platforms/qwindows.dll','LICENSE']:
+          for key in ['Moonlight.exe','moonlight-clipboard-helper.exe','portable.dat','Qt6Core.dll','SDL2.dll','SDL3.dll','platforms/qwindows.dll','LICENSE']:
               if not (base/key).is_file():
                   raise SystemExit('Missing '+key)
           with ZipFile('artifacts/'+name+'.zip','w',compression=ZIP_DEFLATED,compresslevel=6) as archive:
@@ -81,7 +86,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ViewerPlus-Windows-x64-${{ github.run_id }}
-          path: artifacts/Moonlight-ViewerPlus-*.zip
+          path: artifacts/Moonlight-VPlus-*.zip
           compression-level: 0
           if-no-files-found: error
           retention-days: 30

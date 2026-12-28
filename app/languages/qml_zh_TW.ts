@@ -5837,10 +5837,6 @@
             <translation>請檢查位址和 12 位配對碼</translation>
         </message>
         <message>
-            <source>Pairing failed. Check the address or get a new code.</source>
-            <translation>配對失敗，請確認位址或產生新的配對碼</translation>
-        </message>
-        <message>
             <source>View-only mode</source>
             <translation>僅觀看模式</translation>
         </message>
@@ -5879,36 +5875,8 @@ Resuming control releases these keys. Use the overlay menu or web console to ret
 恢復控制後會釋放 F 鍵。使用浮動選單或網頁即可回到僅觀看模式。</translation>
         </message>
         <message>
-            <source>LAN remote control</source>
-            <translation>區域網路遙控台</translation>
-        </message>
-        <message>
-            <source>Get a single-use code in Devices → Add a computer on the web console. Use HTTP only on a trusted network.</source>
-            <translation>在網頁的「裝置管理 → 加入新電腦」產生一次性配對碼。請僅在可信任的網路上使用 HTTP。</translation>
-        </message>
-        <message>
-            <source>Console address</source>
-            <translation>控制台位址</translation>
-        </message>
-        <message>
-            <source>Enter the LAN IP address and port. The default port is 18796.</source>
-            <translation>輸入區域網路 IP 位址和連接埠。預設連接埠為 18796。</translation>
-        </message>
-        <message>
-            <source>Single-use pairing code</source>
-            <translation>一次性配對碼</translation>
-        </message>
-        <message>
-            <source>After pairing, select Discover devices in the web console and add this PC.</source>
-            <translation>配對後，請在網頁點選「探索裝置」，加入本機。</translation>
-        </message>
-        <message>
             <source>Pairing</source>
             <translation>配對中</translation>
-        </message>
-        <message>
-            <source>Pair</source>
-            <translation>配對</translation>
         </message>
         <message>
             <source>Allow web control</source>
@@ -5919,16 +5887,60 @@ Resuming control releases these keys. Use the overlay menu or web console to ret
             <translation>關閉後會保留配對，電腦仍可獨立串流。</translation>
         </message>
         <message>
-            <source>Discovery port UDP %1</source>
-            <translation>探索連接埠 UDP %1</translation>
-        </message>
-        <message>
-            <source>This client initiates the connection to the web console.</source>
-            <translation>本機用戶端會主動連線至網頁控制台。</translation>
-        </message>
-        <message>
             <source>Unpair</source>
             <translation>取消配對</translation>
+        </message>
+        <message>
+            <source>Web remote · This PC receives commands</source>
+            <translation>網頁遙控 · 本機為被控端</translation>
+        </message>
+        <message>
+            <source>Use your phone or tablet as the remote. In its web console, open Discover devices, select this PC and enter the code shown here.</source>
+            <translation>用手機或平板開啟遙控網頁，在「探索裝置」選擇這台電腦，輸入下方配對碼即可加入。</translation>
+        </message>
+        <message>
+            <source>Pairing code for this PC</source>
+            <translation>本機配對碼</translation>
+        </message>
+        <message>
+            <source>Valid for %1 s. Leaving this page stops discovery.</source>
+            <translation>剩餘 %1 秒。離開此頁後停止探索。</translation>
+        </message>
+        <message>
+            <source>Generate a temporary code to let the web remote find this PC.</source>
+            <translation>產生臨時配對碼，讓遙控網頁找到本機。</translation>
+        </message>
+        <message>
+            <source>New code</source>
+            <translation>重新產生</translation>
+        </message>
+        <message>
+            <source>Show code</source>
+            <translation>顯示配對碼</translation>
+        </message>
+        <message>
+            <source>This PC · Discovery port UDP %1</source>
+            <translation>本機探索連接埠 UDP %1</translation>
+        </message>
+        <message>
+            <source>Allow typing this PC's clipboard on the host</source>
+            <translation>允許網頁觸發本機剪貼簿貼上</translation>
+        </message>
+        <message>
+            <source>Only in control mode with the stream in front. The web remote never receives clipboard text.</source>
+            <translation>僅在可控制且串流視窗位於前景時，將本機剪貼簿文字輸入遠端主機。網頁不會收到剪貼簿內容。</translation>
+        </message>
+        <message>
+            <source>Paired web remote · %1</source>
+            <translation>已配對的網頁控制端 · %1</translation>
+        </message>
+        <message>
+            <source>Use HTTP on a trusted LAN only. This computer runs Moonlight, not the web console.</source>
+            <translation>本機接收網頁的功能指令。請僅在可信任的區域網路使用 HTTP。</translation>
+        </message>
+        <message>
+            <source>Pairing failed. Generate a new code and try again.</source>
+            <translation>配對失敗，請重新產生配對碼後再試。</translation>
         </message>
     </context>
 </TS>

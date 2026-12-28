@@ -5384,7 +5384,7 @@ void Session::exec()
 #else
     // The legacy companion attaches to every title ending in " - Moonlight".
     // Use an independent title even when both clients are running.
-    const QString windowTitle = m_Computer->name + " - Moonlight Viewer+";
+    const QString windowTitle = m_Computer->name + " - Moonlight V+";
 #endif
     const std::string windowName = windowTitle.toStdString();
 

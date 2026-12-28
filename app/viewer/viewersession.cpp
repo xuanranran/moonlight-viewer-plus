@@ -209,23 +209,32 @@ void Session::publishViewerState()
 {
     if (!m_ViewerStarted)
         return;
-    QJsonArray direct{ "window.minimize", "window.restore", "audio.mute", "menu.toggle",
-                       "stats.compact" };
-    if (!ViewerInput::watching()) {
-        direct.append("mouse.mode");
-        direct.append("cursor.toggle");
-    }
-    ViewerConsole::instance().update({ { "watch", ViewerInput::watching() },
-                                       { "top", m_ViewerPinned },
-                                       { "fullscreen", isStreamingWindowFullscreen() },
-                                       { "stats", m_PerfStatsBarRequested.load() },
-                                       { "count", m_ViewerDisplayCount },
-                                       { "last", 0 },
-                                       { "detection", m_ViewerDetection },
-                                       { "direct", direct },
-                                       { "viewSwitch", false },
-                                       { "muted", m_AudioMuted.load() },
-                                       { "minimized", isStreamingWindowMinimized() } });
+    const auto mouseMode = m_InputHandler->getMouseMode();
+    const bool absolute = StreamingPreferences::isAbsoluteMouseMode(mouseMode);
+    QJsonArray direct{
+        "window.minimize", "window.restore",   "audio.mute",      "menu.toggle",
+        "stats.compact",   "mouse.mode",       "cursor.toggle",   "mouse.capture",
+        "pointer.lock",    "keyboard.capture", "clipboard.paste", "disconnect.exit"
+    };
+    ViewerConsole::instance().update(
+        { { "watch", ViewerInput::watching() },
+          { "top", m_ViewerPinned },
+          { "fullscreen", isStreamingWindowFullscreen() },
+          { "stats", m_PerfStatsBarRequested.load() },
+          { "count", m_ViewerDisplayCount },
+          { "last", 0 },
+          { "detection", m_ViewerDetection },
+          { "direct", direct },
+          { "focused", isStreamingWindowFocused() },
+          { "mouseCaptured", m_InputHandler->isCaptureActive() },
+          { "absoluteMouse", absolute },
+          { "localCursor", mouseMode == StreamingPreferences::MM_ABSOLUTE_LOCAL },
+          { "pointerLocked", absolute && m_InputHandler->pointerRegionLocked() },
+          { "keyboardCaptured", m_InputHandler->isSystemKeyCaptureActive() },
+          { "pasteAllowed", ViewerConsole::instance().allowPaste() },
+          { "viewSwitch", false },
+          { "muted", m_AudioMuted.load() },
+          { "minimized", isStreamingWindowMinimized() } });
 }
 bool Session::viewerCommand(const QString& action, int value)
 {
@@ -248,7 +257,7 @@ bool Session::viewerCommand(const QString& action, int value)
         }
     } else if (action == "stats.compact")
         dispatchQtMenuAction(OverlayMenuPanel::MenuAction::ToggleStatsCompact);
-    else if (action == "disconnect") {
+    else if (action == "disconnect" || action == "disconnect.exit") {
         m_ViewerDisconnect = true;
         SDL_Event quit = {};
         quit.type = SDL_QUIT;
@@ -256,6 +265,9 @@ bool Session::viewerCommand(const QString& action, int value)
             m_ViewerDisconnect = false;
             return false;
         }
+        // Exiting the viewer must not request termination of the host app.
+        if (action == "disconnect.exit")
+            setShouldExit(false);
     } else if (action == "pin") {
 #if SDL_VERSION_ATLEAST(2, 0, 16)
         SDL_SetWindowAlwaysOnTop(m_Window, m_ViewerPinned ? SDL_FALSE : SDL_TRUE);
@@ -297,13 +309,38 @@ bool Session::viewerCommand(const QString& action, int value)
         SDL_RaiseWindow(m_Window);
     } else if (action == "audio.mute")
         setAudioMuted(!m_AudioMuted.load());
-    else if (action == "menu.toggle")
+    else if (action == "menu.toggle") {
+        if (!m_MenuPanel ||
+            m_Preferences->overlayMenuPosition == StreamingPreferences::OMP_DISABLED)
+            return false;
         toggleQtOverlayMenu();
-    else if (action == "mouse.mode" && !ViewerInput::watching())
+    } else if (ViewerInput::watching() || !isStreamingWindowFocused() ||
+               isStreamingWindowMinimized() ||
+               (m_MenuPanel && (m_MenuPanel->isMenuVisible() || m_MenuPanel->isClosing()))) {
+        return false;
+    } else if (action == "mouse.capture") {
+        const bool before = m_InputHandler->isCaptureActive();
+        m_InputHandler->performSpecialKeyCombo(SdlInputHandler::KeyComboUngrabInput);
+        if (before == m_InputHandler->isCaptureActive())
+            return false;
+    } else if (action == "mouse.mode")
         m_InputHandler->performSpecialKeyCombo(SdlInputHandler::KeyComboToggleMouseMode);
-    else if (action == "cursor.toggle" && !ViewerInput::watching())
+    else if (action == "cursor.toggle" &&
+             StreamingPreferences::isAbsoluteMouseMode(m_InputHandler->getMouseMode()))
         m_InputHandler->performSpecialKeyCombo(SdlInputHandler::KeyComboToggleCursorHide);
-    else
+    else if (action == "pointer.lock" &&
+             StreamingPreferences::isAbsoluteMouseMode(m_InputHandler->getMouseMode()) &&
+             m_InputHandler->isCaptureActive())
+        m_InputHandler->performSpecialKeyCombo(SdlInputHandler::KeyComboTogglePointerRegionLock);
+    else if (action == "keyboard.capture" && m_InputHandler->isCaptureActive()) {
+        const bool before = m_InputHandler->isSystemKeyCaptureActive();
+        m_InputHandler->performSpecialKeyCombo(SdlInputHandler::KeyComboToggleKeyboardGrab);
+        if (before == m_InputHandler->isSystemKeyCaptureActive())
+            return false;
+    } else if (action == "clipboard.paste" && ViewerConsole::instance().allowPaste()) {
+        // The web console never receives clipboard contents or a free-form input channel.
+        return m_InputHandler->pasteClipboardText();
+    } else
         return false;
     publishViewerState();
     return true;

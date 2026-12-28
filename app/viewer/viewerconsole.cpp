@@ -6,12 +6,14 @@
 #include <QJsonDocument>
 #include <QMessageAuthenticationCode>
 #include <QNetworkDatagram>
+#include <QNetworkInterface>
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QUuid>
 #include <QUrl>
+#include <QSet>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -35,7 +37,7 @@ QByteArray protect(const QByteArray& value, bool save)
     DATA_BLOB input{ static_cast<DWORD>(value.size()),
                      reinterpret_cast<BYTE*>(const_cast<char*>(value.constData())) };
     DATA_BLOB output{};
-    BOOL ok = save ? CryptProtectData(&input, L"Moonlight Viewer+", nullptr, nullptr, nullptr,
+    BOOL ok = save ? CryptProtectData(&input, L"Moonlight V+", nullptr, nullptr, nullptr,
                                       CRYPTPROTECT_UI_FORBIDDEN, &output)
                    : CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr,
                                         CRYPTPROTECT_UI_FORBIDDEN, &output);
@@ -87,6 +89,7 @@ ViewerConsole::ViewerConsole(QObject* parent) : QObject(parent)
 {
     QSettings s;
     m_Auto = s.value("viewer/auto", true).toBool();
+    m_AllowPaste = s.value("viewer/allowPaste", false).toBool();
     m_Delay = qBound(0, s.value("viewer/delay", 10).toInt(), 120);
     m_Font = qBound(10, s.value("viewer/font", 15).toInt(), 24);
     m_Gap = qBound(8, s.value("viewer/gap", 24).toInt(), 48);
@@ -106,10 +109,24 @@ ViewerConsole::ViewerConsole(QObject* parent) : QObject(parent)
     m_PollTimer.setSingleShot(true);
     connect(&m_PollTimer, &QTimer::timeout, this, &ViewerConsole::poll);
     connect(&m_AnnounceTimer, &QTimer::timeout, this, [this] { announce("hello", {}, m_Port); });
+    connect(&m_Countdown, &QTimer::timeout, this, [this] {
+        m_Seconds = qMax(0, 300 - int(m_OfferStarted.elapsed() / 1000));
+        if (!m_Seconds) {
+            stopOffering();
+            return;
+        }
+        if (m_Seconds % 3 == 0)
+            advertise();
+        emit pairingTimeChanged();
+    });
     connect(&m_Udp, &QUdpSocket::readyRead, this, [this] {
         const auto server = QHostAddress(QUrl(m_Address).host());
         while (m_Udp.hasPendingDatagrams()) {
             const auto datagram = m_Udp.receiveDatagram(1025);
+            if (!m_OfferId.isEmpty()) {
+                handlePairing(datagram);
+                continue;
+            }
             if (!m_Enabled || datagram.data().size() > 1024 || datagram.senderAddress() != server ||
                 datagram.senderPort() < 1024)
                 continue;
@@ -143,6 +160,12 @@ void ViewerConsole::setAutoWatch(bool value)
     QSettings().setValue("viewer/auto", value);
     emit preferencesChanged();
 }
+void ViewerConsole::setAllowPaste(bool value)
+{
+    m_AllowPaste = value;
+    QSettings().setValue("viewer/allowPaste", value);
+    emit preferencesChanged();
+}
 bool ViewerConsole::watchFor(const QString& hostId) const
 {
     return hostId.isEmpty() ? m_Auto : QSettings().value(hostSetting(hostId), m_Auto).toBool();
@@ -171,6 +194,7 @@ void ViewerConsole::setStatus(Status status)
 }
 void ViewerConsole::stop()
 {
+    stopOffering();
     ++m_Generation;
     m_Enabled = false;
     m_Joining = false;
@@ -210,14 +234,18 @@ void ViewerConsole::enroll(const QString& input, QString code)
         setStatus(InvalidPairing);
         return;
     }
+    requestEnrollment(addr, "/api/enroll", { { "name", m_Name }, { "code", code } });
+}
+void ViewerConsole::requestEnrollment(const QString& addr, const QString& endpoint,
+                                      const QJsonObject& body)
+{
     stop();
     m_Joining = true;
     m_Address = addr;
     setStatus(Pairing);
     emit statusChanged();
-    auto* reply = m_Network.post(requestFor(addr, "/api/enroll"),
-                                 QJsonDocument(QJsonObject{ { "name", m_Name }, { "code", code } })
-                                     .toJson(QJsonDocument::Compact));
+    auto* reply = m_Network.post(requestFor(addr, endpoint),
+                                 QJsonDocument(body).toJson(QJsonDocument::Compact));
     m_Active = reply;
     limit(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply, gen = m_Generation] {
@@ -266,7 +294,7 @@ void ViewerConsole::connectConsole()
     m_Retry = 1000;
     setStatus(Connecting);
     if (m_Port >= 1024 && m_Port <= 65535) {
-        if (m_Udp.bind(QHostAddress::AnyIPv4, 18797, QUdpSocket::DontShareAddress) ||
+        if (m_Udp.bind(QHostAddress::AnyIPv4, 18798, QUdpSocket::DontShareAddress) ||
             m_Udp.bind(QHostAddress::AnyIPv4, 0, QUdpSocket::DontShareAddress)) {
             announce("hello", {}, m_Port);
             m_AnnounceTimer.start(10000);
@@ -323,6 +351,7 @@ void ViewerConsole::poll()
         msg["streams"] = QJsonArray{ window };
     }
     msg["id"] = m_Id;
+    msg["client"] = "moonlight";
     msg["name"] = m_Name;
     msg["auto"] = m_Auto;
     msg["delay"] = m_Delay;
@@ -393,11 +422,24 @@ void ViewerConsole::dispatch(const Handler& handler)
 }
 bool ViewerConsole::isLocalAction(const QString& name)
 {
-    static const QStringList allowed = { "disconnect",      "mode",           "pin",
-                                         "stats",           "full",           "count",
-                                         "window.minimize", "window.restore", "menu.toggle",
-                                         "audio.mute",      "stats.compact",  "mouse.mode",
-                                         "cursor.toggle" };
+    static const QStringList allowed = { "disconnect",
+                                         "mode",
+                                         "pin",
+                                         "stats",
+                                         "full",
+                                         "count",
+                                         "window.minimize",
+                                         "window.restore",
+                                         "menu.toggle",
+                                         "audio.mute",
+                                         "stats.compact",
+                                         "mouse.mode",
+                                         "cursor.toggle",
+                                         "mouse.capture",
+                                         "pointer.lock",
+                                         "keyboard.capture",
+                                         "clipboard.paste",
+                                         "disconnect.exit" };
     return allowed.contains(name);
 }
 bool ViewerConsole::apply(const Handler& handler)
@@ -440,7 +482,156 @@ bool ViewerConsole::apply(const Handler& handler)
     }
     if (action == "count" ? (value < 0 || value > 12) : value != 0)
         return false;
-    if (action == "mouse.mode" && m_Window["watch"].toBool())
-        return false;
+    static const QStringList inputActions = {
+        "mouse.mode",   "mouse.capture",    "cursor.toggle",
+        "pointer.lock", "keyboard.capture", "clipboard.paste"
+    };
+    if (inputActions.contains(action)) {
+        if (m_Window["watch"].toBool() || !m_Window["focused"].toBool())
+            return false;
+        if ((action == "pointer.lock" || action == "cursor.toggle") &&
+            !m_Window["absoluteMouse"].toBool())
+            return false;
+        if (action == "clipboard.paste" && !m_AllowPaste)
+            return false;
+    }
     return handler(action, value);
+}
+
+namespace {
+bool lanEndpoint(const QHostAddress& ip)
+{
+    if (ip.protocol() != QAbstractSocket::IPv4Protocol)
+        return false;
+    const auto n = ip.toIPv4Address();
+    return ((n >> 24) == 10 || (n >> 20) == 0xac1 || (n >> 16) == 0xc0a8 || (n >> 24) == 127) &&
+           (n & 255) != 255 && (n & 255) != 0;
+}
+}
+
+QString ViewerConsole::pairingCode() const
+{
+    return m_Code.isEmpty() ? QString()
+                            : QStringLiteral("%1-%2-%3")
+                                  .arg(m_Code.left(4), m_Code.mid(4, 4), m_Code.mid(8))
+                                  .toUpper();
+}
+
+QString ViewerConsole::localEndpoints() const
+{
+    if (!m_Udp.localPort())
+        return {};
+    QStringList items;
+    for (const auto& ip : QNetworkInterface::allAddresses()) {
+        if (lanEndpoint(ip) && !ip.isLoopback())
+            items << ip.toString() + ":" + QString::number(m_Udp.localPort());
+    }
+    items.removeDuplicates();
+    if (items.isEmpty())
+        items << QStringLiteral("127.0.0.1:") + QString::number(m_Udp.localPort());
+    return items.join(QStringLiteral("   ·   "));
+}
+
+void ViewerConsole::startOffering()
+{
+    if (paired() || m_Joining || m_Enabled)
+        return;
+    stopOffering();
+    if (!m_Udp.bind(QHostAddress::AnyIPv4, 18798, QUdpSocket::DontShareAddress) &&
+        !m_Udp.bind(QHostAddress::AnyIPv4, 0, QUdpSocket::DontShareAddress)) {
+        setStatus(PairingFailed);
+        return;
+    }
+    m_OfferId = QUuid::createUuid().toString(QUuid::Id128);
+    m_Code = QUuid::createUuid().toString(QUuid::Id128).left(12);
+    m_OfferStarted.start();
+    m_Seconds = 300;
+    m_Countdown.start(1000);
+    setStatus(NotPaired);
+    emit statusChanged();
+    emit pairingTimeChanged();
+    advertise();
+}
+
+void ViewerConsole::stopOffering()
+{
+    if (m_OfferId.isEmpty())
+        return;
+    m_Countdown.stop();
+    m_Code.clear();
+    m_OfferId.clear();
+    m_Udp.close();
+    m_Seconds = 0;
+    emit statusChanged();
+    emit pairingTimeChanged();
+}
+
+void ViewerConsole::sendOffer(const QHostAddress& address, quint16 port, const QString& challenge)
+{
+    if (m_Code.isEmpty() || !m_Udp.localPort())
+        return;
+    // An offer only identifies a temporary pairing window. It never grants control.
+    QJsonObject p{ { "protocol", "MLC/1" }, { "kind", "offer" },
+                   { "id", m_OfferId },     { "nonce", challenge },
+                   { "name", m_Name },      { "localPort", int(m_Udp.localPort()) } };
+    m_Udp.writeDatagram(QJsonDocument(p).toJson(QJsonDocument::Compact), address, port);
+}
+
+void ViewerConsole::advertise()
+{
+    sendOffer(QHostAddress::LocalHost, 18797);
+    QSet<QHostAddress> broadcasts;
+    for (const auto& net : QNetworkInterface::allInterfaces()) {
+        if (!net.flags().testFlag(QNetworkInterface::IsUp) ||
+            !net.flags().testFlag(QNetworkInterface::CanBroadcast))
+            continue;
+        for (const auto& e : net.addressEntries()) {
+            if (lanEndpoint(e.ip()) && !e.ip().isLoopback() && !e.broadcast().isNull())
+                broadcasts.insert(e.broadcast());
+        }
+    }
+    for (const auto& target : broadcasts)
+        sendOffer(target, 18797);
+}
+
+void ViewerConsole::handlePairing(const QNetworkDatagram& packet)
+{
+    if (packet.data().size() > 1024 || packet.senderPort() < 1024 ||
+        !lanEndpoint(packet.senderAddress()) || m_OfferStarted.elapsed() >= 300000 ||
+        m_Code.isEmpty() || m_Joining || paired())
+        return;
+    const auto p = QJsonDocument::fromJson(packet.data()).object();
+    const auto nonce = p.value("nonce").toString();
+    if (p.value("protocol").toString() != "MLC/1" || !hexText(nonce, 32))
+        return;
+    if (p.value("kind").toString() == "probe") {
+        sendOffer(packet.senderAddress(), packet.senderPort(), nonce);
+        return;
+    }
+    if (p.value("kind").toString() != "connect" || p.value("id").toString() != m_OfferId)
+        return;
+    const auto addr = p.value("server").toString();
+    if (!validAddress(addr) || QHostAddress(QUrl(addr).host()) != packet.senderAddress())
+        return;
+    const QByteArray suffix =
+        "\n" + m_OfferId.toLatin1() + "\n" + nonce.toLatin1() + "\n" + addr.toLatin1();
+    const auto sign = [&](const QByteArray& kind) {
+        return QMessageAuthenticationCode::hash("MLC/1\n" + kind + suffix, m_Code.toLatin1(),
+                                                QCryptographicHash::Sha256)
+            .toHex();
+    };
+    const auto mac = p.value("mac").toString().toLatin1();
+    const auto expected = sign("connect");
+    if (mac.size() != expected.size())
+        return;
+    unsigned int difference = 0;
+    for (int i = 0; i < mac.size(); ++i)
+        difference |= static_cast<unsigned char>(mac[i] ^ expected[i]);
+    if (difference)
+        return;
+    const QJsonObject body{ { "name", m_Name },
+                            { "offer", m_OfferId },
+                            { "nonce", nonce },
+                            { "proof", QString::fromLatin1(sign("accept")) } };
+    requestEnrollment(addr, "/api/enroll-native", body);
 }

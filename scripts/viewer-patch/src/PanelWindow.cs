@@ -71,15 +71,13 @@ namespace MoonlightPatch
     internal sealed class PanelWindow : Form
     {
         private readonly Language loc;
-        private readonly SideBySide pair;
         private readonly float factor;
         private string input;
         private Check status = new Check();
         private string view = "checking";
         private int percent;
-        private bool busy, verified, current;
+        private bool busy;
         private Label heading, detail, stockInfo, stockPath, destInfo, destPath, tip;
-        private CheckBox carry;
         private ActionButton browse, folder, report, verify, change, previous;
         private ToolTip details = new ToolTip();
         private static Color Clean = Color.FromArgb(17,45,48);
@@ -88,7 +86,6 @@ namespace MoonlightPatch
         internal PanelWindow(Language language)
         {
             loc = language;
-            pair=SideBySide.Standard();
             input=PatchEngine.Official;
             AutoScaleMode=AutoScaleMode.None;
             using(var canvas=Graphics.FromHwnd(IntPtr.Zero)) {
@@ -102,12 +99,12 @@ namespace MoonlightPatch
             StartPosition=FormStartPosition.CenterScreen;
             FormBorderStyle=FormBorderStyle.FixedSingle;
             MaximizeBox=false;
-            Text="Moonlight Viewer+   ·   "+loc["title"];
+            Text="Moonlight V+ for PC   ·   "+loc["title"];
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             DoubleBuffered=true;
             ClientSize=new Size(U(760),U(568));
 
-            LabelText("Moonlight Viewer+",76,18,270,36,20,true,PaintKit.Ink,BackColor);
+            LabelText("Moonlight V+ for PC",76,18,395,36,20,true,PaintKit.Ink,BackColor);
             LabelText(loc["title"],78,51,305,21,13,false,PaintKit.Dim,BackColor);
             var tag=LabelText(loc.Get("buildTag",PatchEngine.Edition),526,29,198,31,13,true,
                               PaintKit.Accent,Color.FromArgb(20,49,51));
@@ -122,10 +119,6 @@ namespace MoonlightPatch
             browse=ButtonAt("location",577,235,133,38,PaintKit.Pane);
             folder=ButtonAt("folder",577,318,133,38,PaintKit.Pane);
             tip=LabelText("",30,394,704,42,14,false,PaintKit.Dim,BackColor);
-            carry = new CheckBox { Checked=true, AutoSize=false, ForeColor=PaintKit.Ink, BackColor=BackColor,
-               Font=TextFont(14,false), Text=loc["carry"], UseVisualStyleBackColor=false,
-               Bounds=Rect(32,395,694,40), Visible=false, Cursor=Cursors.Hand };
-            Controls.Add(carry);
             previous=ButtonAt("restore",26,455,145,45,BackColor); previous.Quiet=true;
             report=ButtonAt("report",220,455,171,45,BackColor);
             verify=ButtonAt("check",400,455,146,45,BackColor);
@@ -135,7 +128,7 @@ namespace MoonlightPatch
             browse.Click+=(s,e)=>PickInput();
             verify.Click+=(s,e)=>Scan(false);
             report.Click+=(s,e)=>Export();
-            previous.Click+=(s,e)=>Switch(true);
+            previous.Click+=(s,e)=>Install(true);
             folder.Click+=(s,e)=>OpenDirectory();
             change.Click+=(s,e)=>Execute();
             FormClosing+=(s,e)=>{ if (busy && view=="generating" && e.CloseReason==CloseReason.UserClosing) e.Cancel=true; };
@@ -168,7 +161,7 @@ namespace MoonlightPatch
             label.Text=path;
             details.SetToolTip(label,path);
         }
-        private bool Success { get { return busy || view=="ready" || view=="built" || view=="active"; } }
+        private bool Success { get { return busy || view=="ready" || view=="installed"; } }
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
@@ -204,111 +197,87 @@ namespace MoonlightPatch
 
         private void Note(string key)
         {
-            carry.Visible=false;
-            tip.Visible=true;
             tip.Text=loc[key];
             tip.ForeColor=key=="activated" || key=="saved" || key=="restored" ? PaintKit.Accent : PaintKit.Warning;
         }
-        private void Display(string uiState, string currentExe, bool canReturn)
+        private void Display(string state,bool backup)
         {
-            view=uiState;
-            var background=Success ? Clean : Problem;
-            heading.BackColor=detail.BackColor=background;
+            view=state;
+            heading.BackColor=detail.BackColor=Success?Clean:Problem;
             heading.Text=loc[view];
             detail.Text=loc.Get(view+".help",view=="runtime"?status.Conflicts.Count:status.Tested);
             detail.ForeColor=Success?Color.FromArgb(176,216,216):Color.FromArgb(239,212,183);
             stockInfo.Text=loc["source"]+(status.Version=="-"?"":"    "+status.Version+"   ·   "+status.Machine);
             LocationLabel(stockPath,input);
-            destInfo.Text=loc["target"]+"    "+PatchEngine.Edition+"   ·   "+(verified?loc["verified"]:loc["absent"]);
-            destPath.Text=@"…\Programs\Moonlight Viewer Plus\Versions\" + Path.GetFileName(PatchEngine.OutputFolder);
-            details.SetToolTip(destPath, PatchEngine.OutputFolder);
-            previous.Enabled=!busy && canReturn;
-            browse.Enabled=verify.Enabled=!busy;
-            folder.Enabled=!busy && (verified || Directory.Exists(PatchEngine.OutputFolder));
-            report.Enabled=!busy;
-            report.Visible=busy || status.Ready || status.State=="missing" || status.State=="viewer";
+            destInfo.Text=loc["target"]+"    "+(backup?loc["verified"]:loc["absent"]);
+            LocationLabel(destPath,PatchEngine.BackupPath(input));
+            previous.Enabled=!busy && backup && status.State=="installed";
+            browse.Enabled=verify.Enabled=report.Enabled=!busy;
+            folder.Enabled=!busy && Directory.Exists(Path.GetDirectoryName(input));
+            report.Visible=busy || status.Ready;
             change.Enabled=!busy;
-            change.Text=busy ? loc["build"] : !status.Ready ? (report.Visible ? loc["location"] : loc["report"]) :
-                current ? loc["open"] : verified ? loc["activate"] : loc["build"];
-            if (busy && view=="checking") change.Text=loc["check"];
-            bool hasProfile=File.Exists(Path.Combine(PatchEngine.OutputFolder,"Moonlight Viewer Plus","MoonlightViewerPlus.ini"));
-            carry.Visible=!busy && status.Ready && verified && !current && !hasProfile && SideBySide.Recognized(currentExe);
-            tip.Visible=!carry.Visible;
+            change.Text=busy ? loc["check"] : status.State=="installed" ? loc["open"] :
+                          status.Ready ? loc["build"] : loc["report"];
             tip.ForeColor=PaintKit.Dim;
-            tip.Text=loc[verified && !current && hasProfile?"copyexists":"separate"];
-            if (!busy && status.Ready && verified && !current && SideBySide.Recognized(currentExe) && SideBySide.Running()) {
-                bool identical=false;
-                try { identical=Bytes.FileDigest(currentExe)==Release.TargetHash; } catch (IOException) { }
-                Note(identical ? "same" : "running");
-                if (identical) tip.ForeColor=PaintKit.Dim;
-            }
+            tip.Text=loc["separate"];
             Invalidate();
         }
-
-        private async void Scan(bool create)
+        private async void Scan(bool unused)
         {
-            if (busy) return;
-            busy=true; percent=0;
-            current=verified=false;
-            Display(create?"generating":"checking","",false);
+            if (busy)return;
+            busy=true;percent=0;
+            Display("checking",false);
             Check next=new Check();
-            bool valid=false;
-            var progress=new Progress<int>(value=>{
-                if(!IsDisposed && busy) { percent=value; Invalidate(Rect(36,185,690,10)); }
-            });
+            bool backup=false;
+            var progress=new Progress<int>(v=>{if (!IsDisposed && busy){percent=v;Invalidate(Rect(36,185,690,10));}});
             try {
                 await Task.Run(()=>{
                     using (var engine=new PatchEngine()) {
-                        Action<int> tick=((IProgress<int>)progress).Report;
-                        next=create?engine.Generate(input,PatchEngine.OutputFolder,tick):engine.Inspect(input,tick);
-                        valid=engine.Verify(PatchEngine.OutputFolder,false);
-                        if(next.Ready && !valid && Directory.Exists(PatchEngine.OutputFolder))next.State="occupied";
+                        next=engine.Inspect(input,((IProgress<int>)progress).Report);
+                        backup=PatchEngine.HasBackup(input);
                     }
                 });
-            } catch(Exception e) { next.Fail(e); }
+            } catch(Exception e){next.Fail(e);}
             if (IsDisposed || Disposing) return;
-            status=next; busy=false; verified=valid;
-            UpdateState();
-        }
-        private void UpdateState()
-        {
-            string old=pair.Current();
-            current=verified && SideBySide.Same(old,pair.Target);
-            string state=!status.Ready ? status.State : current ? "active" : verified ? "built" : "ready";
-            Display(state,old,pair.Previous().Length>0);
+            status=next;busy=false;Display(status.State,backup);
         }
         private void Execute()
         {
-            if (busy) return;
-            if (!status.Ready) {
-                if (report.Visible) PickInput();
-                else Export();
-                return;
-            }
-            if (current) {
-                if (SideBySide.Running()) { Note("already"); return; }
+            if(busy)return;
+            if(!status.Ready){Export();return;}
+            if(status.State=="installed"){
+                if(PatchEngine.Running()){Note("already");return;}
                 try {
-                    using(var engine=new PatchEngine())
-                        if (!engine.Verify(PatchEngine.OutputFolder,false)) { Note("damaged"); return; }
-                    Process.Start(new ProcessStartInfo(pair.Target) { WorkingDirectory=PatchEngine.OutputFolder, UseShellExecute=false });
-                } catch { Note("failed.help"); }
-            } else if (verified) Switch(false);
-            else if (status.Ready) Scan(true);
-            else PickInput();
+                    if(Bytes.FileDigest(input)!=Release.TargetHash){Note("damaged");return;}
+                    Process.Start(new ProcessStartInfo(input){WorkingDirectory=Path.GetDirectoryName(input),UseShellExecute=false});
+                }catch {Note("failed.help");}
+            }else Install(false);
         }
-        private void Switch(bool back)
+        private async void Install(bool restore)
         {
-            if (busy) return;
+            if(busy)return;
+            if(PatchEngine.Running()){Note("running");return;}
+            busy=true;percent=0;
+            Display("generating",false);
+            int result=21;
             try {
-                Cursor=Cursors.WaitCursor;
-                bool keep=carry.Checked;
-                Note("switching"); tip.Refresh();
-                string result;
-                using(var engine=new PatchEngine()) result=pair.Switch(engine,back,keep);
-                UpdateState();
-                Note(result);
-            } catch(Exception e) { status.Fail(e); Note("failed.help"); }
-            finally { Cursor=Cursors.Default; }
+                var request=new ProcessStartInfo(Application.ExecutablePath,(restore?"--restore ":"--apply ")+"\""+input+"\""){
+                    UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden};
+                using(var child=Process.Start(request)){
+                    await Task.Run(()=>child.WaitForExit());
+                    result=child.ExitCode;
+                }
+            }catch(System.ComponentModel.Win32Exception ex){result=ex.NativeErrorCode==1223?25:21;}
+            catch{result=21;}
+            if(IsDisposed || Disposing)return;
+            busy=false;
+            try {
+                using(var engine=new PatchEngine())status=engine.Inspect(input,null);
+                Display(status.State,PatchEngine.HasBackup(input));
+                if(result==0 && (restore?status.State=="ready":status.State=="installed"))
+                    Note(restore?"restored":"activated");
+                else Note(result==23?"running":result==24?"backupError":result==25?"cancelled":"failed.help");
+            }catch{Note("failed.help");}
         }
         private void PickInput()
         {
@@ -323,8 +292,8 @@ namespace MoonlightPatch
         private void OpenDirectory()
         {
             try {
-                if(Directory.Exists(PatchEngine.OutputFolder))
-                    Process.Start(new ProcessStartInfo(PatchEngine.OutputFolder) { UseShellExecute=true });
+                if(Directory.Exists(Path.GetDirectoryName(input)))
+                    Process.Start(new ProcessStartInfo(Path.GetDirectoryName(input)) { UseShellExecute=true });
             } catch { Note("access.help"); }
         }
         private void Export()

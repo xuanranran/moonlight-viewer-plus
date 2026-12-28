@@ -14,7 +14,7 @@ using System.Threading;
 
 namespace MoonlightPatch
 {
-    // This program never opens an upstream file for writing. Deltas are embedded
+    // The installer only accepts pinned builds. Deltas are embedded
     // resources, selected only after checking the exact source build and runtime.
     internal static class Bytes
     {
@@ -145,12 +145,12 @@ namespace MoonlightPatch
         internal int Tested;
         internal List<string> Conflicts = new List<string>();
         internal string ErrorCode;
-        internal bool Ready { get { return State == "ready" || State == "built" || State == "exists"; } }
+        internal bool Ready { get { return State == "ready" || State == "installed"; } }
         internal string Report()
         {
             // Only fixed fields and paths from our own public release manifest.
             var text = new StringBuilder();
-            text.AppendLine("Moonlight Viewer+ | Patch compatibility report v1");
+            text.AppendLine("Moonlight V+ | Patch compatibility report v1");
             text.AppendLine("utc=" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
             text.AppendLine("status=" + State);
             text.AppendLine("stock.version=" + Version);
@@ -178,10 +178,7 @@ namespace MoonlightPatch
 
     internal sealed class PatchEngine : IDisposable
     {
-        internal const string Executable = "MoonlightViewerPlus.exe";
-        internal static string Root { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                                    "Programs", "Moonlight Viewer Plus"); } }
-        internal static string OutputFolder { get { return Path.Combine(Root, "Versions", Release.Version + "-" + Release.TargetHash.Substring(0,12)); } }
+        internal const string Executable = "Moonlight.exe";
         internal static string Official { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                                                             "Moonlight Game Streaming", "Moonlight.exe"); } }
         internal static string ShortVersion { get { return Release.Version.EndsWith(".0") ?
@@ -255,7 +252,7 @@ namespace MoonlightPatch
                 c.Hash = Bytes.FileDigest(path);
                 c.Machine = MachineType(path);
                 if (c.Machine != "invalid") c.Version = Bytes.VersionOf(path);
-                if (c.Hash == Release.TargetHash) { c.State = "viewer"; return c; }
+                if (c.Hash == Release.TargetHash) { c.State = "installed"; return c; }
                 if (c.Machine != "x64") { c.State = "platform"; return c; }
                 if (!Release.Supported.Contains(c.Hash) || c.Version != Release.Version) {
                     c.State = "unmatched"; return c;
@@ -276,91 +273,76 @@ namespace MoonlightPatch
             return c;
         }
 
-        internal bool Verify(string folder, bool fresh)
+        internal static string BackupPath(string path)
         {
-            if (!Directory.Exists(folder)) return false;
-            Bytes.NoLinks(folder);
-            foreach (var f in files) {
-                // The app refreshes its public gamepad mapping database after a launch.
-                if (!fresh && f.Relative == "gamecontrollerdb.txt") continue;
-                if (!ValidFile(Bytes.Contained(folder, f.Relative), f)) return false;
-            }
-            return true;
+            return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), "Moonlight." + Release.Version + ".original.bak");
         }
 
-        internal Check Generate(string path, string folder, Action<int> progress)
+        internal static bool HasBackup(string path)
         {
-            Check c = Inspect(path, progress == null ? null : (Action<int>)(p => progress(p / 4)));
-            if (!c.Ready) return c;
-            string staging = null;
-            var written = new List<string>();
-            var dirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            try {
-                string srcDir = Path.GetDirectoryName(Path.GetFullPath(path));
-                folder = Path.GetFullPath(folder).TrimEnd('\\');
-                if (Bytes.Nested(folder,srcDir) || Bytes.Nested(srcDir,folder)) { c.State = "unsafe"; return c; }
-                Bytes.NoLinks(folder);
-                if (Directory.Exists(folder) || File.Exists(folder)) {
-                    c.State = Verify(folder,false) ? "exists" : "occupied";
-                    return c;
-                }
-                string parent = Path.GetDirectoryName(folder);
-                Directory.CreateDirectory(parent);
-                Bytes.NoLinks(parent);
-                staging = Bytes.Contained(parent, ".viewer-build-" + Guid.NewGuid().ToString("N"));
-                if (Directory.Exists(staging)) throw new IOException("collision");
-                Directory.CreateDirectory(staging);
-                dirs.Add(staging);
-                var baseData = File.ReadAllBytes(path);
-                if (Bytes.Digest(baseData) != c.Hash) throw new InvalidDataException("source-changed");
-                int n = 0;
-                foreach (FileRecord f in files) {
-                    string dest = Bytes.Contained(staging, f.Relative);
-                    string directory = Path.GetDirectoryName(dest);
-                    if (!dirs.Contains(directory)) {
-                        Directory.CreateDirectory(directory);
-                        Bytes.NoLinks(directory);
-                        for (var d = directory; d != staging; d = Path.GetDirectoryName(d)) dirs.Add(d);
-                    }
-                    byte[] data;
-                    switch (f.Mode) {
-                        case "D":
-                            data = BinaryDelta.Expand(baseData, Embedded("delta/" + c.Hash), f.Size); break;
-                        case "C":
-                            data = File.ReadAllBytes(Bytes.Contained(srcDir, f.Relative)); break;
-                        default:
-                            data = Embedded("files/" + f.Relative); break;
-                    }
-                    if (data.Length != f.Size || Bytes.Digest(data) != f.Hash)
-                        throw new InvalidDataException("mismatch");
-                    written.Add(dest);
-                    Bytes.WriteNew(dest, data);
-                    if (progress != null && ++n % 25 == 0) progress(25 + n * 65 / files.Count);
-                }
-                if (!Verify(staging,true) || Bytes.FileDigest(path) != c.Hash)
-                    throw new InvalidDataException("verification");
-                if (progress != null) progress(97);
-                // Directory.Move refuses to replace an existing directory. A running
-                // client and its portable profile are never updated in place.
-                Directory.Move(staging, folder);
-                staging = null;
-                c.State = "built";
-                if (progress != null) progress(100);
-            } catch (Exception e) {
-                c.Fail(e);
-            } finally {
-                if (staging != null) {
-                    // Only remove names from this build attempt. Never recursively
-                    // remove an existing install, even if verification failed.
-                    foreach (var item in written) {
-                        try { if (Bytes.Nested(item,staging)) { Bytes.NoLinks(item); File.Delete(item); } } catch { }
-                    }
-                    foreach (var d in dirs.OrderByDescending(p => p.Length)) {
-                        try { if (Bytes.Nested(d,staging)) { Bytes.NoLinks(d); Directory.Delete(d,false); } } catch { }
-                    }
-                }
+            var b=BackupPath(path);
+            if(!File.Exists(b))return false;
+            Bytes.NoLinks(b);
+            return Release.Supported.Contains(Bytes.FileDigest(b));
+        }
+
+        internal static bool Running()
+        {
+            var processes=Process.GetProcessesByName("Moonlight");
+            try { return processes.Length>0; }
+            finally { foreach(var p in processes)p.Dispose(); }
+        }
+
+        // Build a verified temporary sibling, then atomically replace Moonlight.exe.
+        // The shell shortcut, registry profile, DLLs and upstream installer are untouched.
+        internal int Install(string candidate,bool restore)
+        {
+            string path=Path.GetFullPath(candidate);
+            if (!String.Equals(Path.GetFileName(path),Executable,StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith(@"\\",StringComparison.Ordinal)) return 64;
+            Bytes.NoLinks(path);
+            var check=Inspect(path,null);
+            if (!check.Ready) return 20;
+            if (restore && check.State=="ready")return 0;
+            if (!restore && check.State=="installed")return 0;
+            if (Running())return 23;
+            string backup=BackupPath(path);
+            Bytes.NoLinks(backup);
+            string staging=path+"."+Guid.NewGuid().ToString("N")+".stage";
+            string recover=staging+".previous";
+            var original=File.ReadAllBytes(path);
+            if(Bytes.Digest(original)!=check.Hash)return 20;
+            byte[] target;
+            if(restore){
+                if(!HasBackup(path))return 24;
+                target=File.ReadAllBytes(backup);
+                if(!Release.Supported.Contains(Bytes.Digest(target)))return 24;
+            }else{
+                if(File.Exists(backup) && Bytes.FileDigest(backup)!=check.Hash)return 24;
+                target=BinaryDelta.Expand(original,Embedded("delta/"+check.Hash),files.Single(r=>r.Mode=="D").Size);
+                if(Bytes.Digest(target)!=Release.TargetHash)return 22;
+                if(!File.Exists(backup))Bytes.WriteNew(backup,original);
+                if(Bytes.FileDigest(backup)!=check.Hash)return 24;
             }
-            return c;
+            string goal=Bytes.Digest(target);
+            try {
+                Bytes.WriteNew(staging,target);
+                if(Bytes.FileDigest(staging)!=goal || Bytes.FileDigest(path)!=check.Hash)return 22;
+                if(Running())return 23;
+                File.Replace(staging,path,recover);
+                try{
+                    if(Bytes.FileDigest(path)!=goal || Bytes.FileDigest(recover)!=check.Hash)
+                        throw new InvalidDataException("verification");
+                } catch {
+                    if(File.Exists(recover) && Bytes.FileDigest(recover)==check.Hash)
+                        File.Replace(recover,path,null);
+                    throw;
+                }
+                File.Delete(recover);
+                return 0;
+            } finally {
+                if(File.Exists(staging))File.Delete(staging);
+            }
         }
     }
 }

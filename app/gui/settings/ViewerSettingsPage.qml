@@ -10,6 +10,16 @@ Column {
     width: parent ? parent.width : 0
     spacing: Theme.spaceLg
 
+    function refreshPairing() {
+        if (visible && !ViewerConsole.paired && !ViewerConsole.busy && !ViewerConsole.remaining)
+            ViewerConsole.startOffering()
+        else if (!visible)
+            ViewerConsole.stopOffering()
+    }
+    Component.onCompleted: refreshPairing()
+    Component.onDestruction: ViewerConsole.stopOffering()
+    onVisibleChanged: refreshPairing()
+
     function statusLabel(state) {
         switch (state) {
         case ViewerConsole.NotPaired: return qsTr("Not paired")
@@ -21,7 +31,7 @@ Column {
         case ViewerConsole.Rejected: return qsTr("Device credentials expired. Pair again.")
         case ViewerConsole.InvalidPairing: return qsTr("Check the address and the 12-character pairing code.")
         case ViewerConsole.PairingFailed:
-            return qsTr("Pairing failed. Check the address or get a new code.")
+            return qsTr("Pairing failed. Generate a new code and try again.")
         default: return ""
         }
     }
@@ -69,52 +79,39 @@ Column {
     }
 
     SettingsCard {
-        title: qsTr("LAN remote control")
+        title: qsTr("Web remote · This PC receives commands")
         searchCategory: "viewer"
-        subtitle: qsTr("Get a single-use code in Devices → Add a computer on the web console. Use HTTP only on a trusted network.")
+        subtitle: qsTr("Use your phone or tablet as the remote. In its web console, open Discover devices, select this PC and enter the code shown here.")
         SettingsRow {
-            title: qsTr("Console address")
-            description: qsTr("Enter the LAN IP address and port. The default port is 18796.")
-            HardTextField {
-                id: server
-                width: Math.min(320, page.width - 68)
-                enabled: !ViewerConsole.paired && !ViewerConsole.busy
-                placeholderText: "http://192.168.x.x:18796"
-                text: ViewerConsole.address
-                maximumLength: 80
-                selectByMouse: true
-                Accessible.name: qsTr("Console address")
+            title: qsTr("Pairing code for this PC")
+            description: ViewerConsole.remaining > 0
+                ? qsTr("Valid for %1 s. Leaving this page stops discovery.").arg(ViewerConsole.remaining)
+                : qsTr("Generate a temporary code to let the web remote find this PC.")
+            applicable: !ViewerConsole.paired
+            Row {
+                spacing: Theme.spaceMd
+                Label {
+                    visible: ViewerConsole.pairingCode !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: ViewerConsole.pairingCode
+                    color: Theme.accentStrong
+                    font.family: Theme.fontMono
+                    font.pointSize: Theme.fontCardTitle
+                    font.bold: true
+                    Accessible.name: qsTr("Pairing code for this PC")
+                }
+                HardButton {
+                    text: ViewerConsole.busy ? qsTr("Pairing") :
+                          ViewerConsole.remaining > 0 ? qsTr("New code") : qsTr("Show code")
+                    enabled: !ViewerConsole.busy
+                    onClicked: ViewerConsole.startOffering()
+                }
             }
         }
         SettingsRow {
-            title: qsTr("Single-use pairing code")
-            description: qsTr("After pairing, select Discover devices in the web console and add this PC.")
-            applicable: !ViewerConsole.paired
-            Row {
-                spacing: Theme.spaceSm
-                HardTextField {
-                    id: code
-                    width: Math.min(194, page.width - 184)
-                    maximumLength: 18
-                    echoMode: TextInput.PasswordEchoOnEdit
-                    placeholderText: "XXXX-XXXX-XXXX"
-                    Accessible.name: qsTr("Single-use pairing code")
-                    enabled: !ViewerConsole.busy
-                    onAccepted: connectButton.clicked()
-                }
-                HardButton {
-                    id: connectButton
-                    anchors.verticalCenter: parent.verticalCenter
-                    primary: true
-                    text: ViewerConsole.busy ? qsTr("Pairing") : qsTr("Pair")
-                    enabled: !ViewerConsole.busy && server.text.trim() !== "" && code.text.trim() !== ""
-                    onClicked: {
-                        if (!enabled) return
-                        ViewerConsole.enroll(server.text, code.text)
-                        code.clear()
-                    }
-                }
-            }
+            title: qsTr("This PC · Discovery port UDP %1").arg(ViewerConsole.discoveryPort)
+            description: ViewerConsole.localEndpoints
+            applicable: ViewerConsole.discoveryPort > 0
         }
         ToggleRow {
             title: qsTr("Allow web control")
@@ -123,18 +120,20 @@ Column {
             description: qsTr("Turning this off keeps the pairing. You can still stream independently.")
             onToggled: function(value) { ViewerConsole.enabled = value }
         }
+        ToggleRow {
+            title: qsTr("Allow typing this PC's clipboard on the host")
+            description: qsTr("Only in control mode with the stream in front. The web remote never receives clipboard text.")
+            checked: ViewerConsole.allowPaste
+            onToggled: function(value) { ViewerConsole.allowPaste = value }
+        }
         SettingsRow {
             title: page.statusLabel(ViewerConsole.status)
-            description: ViewerConsole.discoveryPort > 0
-                ? qsTr("Discovery port UDP %1").arg(ViewerConsole.discoveryPort)
-                : qsTr("This client initiates the connection to the web console.")
+            description: ViewerConsole.paired ? qsTr("Paired web remote · %1").arg(ViewerConsole.address)
+                : qsTr("Use HTTP on a trusted LAN only. This computer runs Moonlight, not the web console.")
             HardButton {
                 visible: ViewerConsole.paired
                 text: qsTr("Unpair")
-                onClicked: {
-                    ViewerConsole.forget()
-                    code.clear()
-                }
+                onClicked: ViewerConsole.forget()
             }
         }
     }

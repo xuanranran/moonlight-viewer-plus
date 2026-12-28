@@ -789,9 +789,9 @@ int main(int argc, char *argv[])
     // Set these here to allow us to use the default QSettings constructor.
     // These also ensure that our cache directory is named correctly. As such,
     // it is critical that these be called before Path::initialize().
-    QCoreApplication::setOrganizationName("Moonlight Viewer Plus");
+    QCoreApplication::setOrganizationName("Moonlight Game Streaming Project");
     QCoreApplication::setOrganizationDomain("moonlight-stream.com");
-    QCoreApplication::setApplicationName("MoonlightViewerPlus");
+    QCoreApplication::setApplicationName("Moonlight");
 
     if (QFile(QDir(startupApplicationDir).filePath("portable.dat")).exists()) {
         if (!qEnvironmentVariableIsSet("MOONLIGHT_DEVICE_LOCAL_SETTINGS_DIR")) {
@@ -1158,7 +1158,7 @@ int main(int argc, char *argv[])
 #endif
 
     QuitAwareApplication app(argc, argv);
-    QGuiApplication::setApplicationDisplayName(QStringLiteral("Moonlight Viewer+"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Moonlight V+ for PC"));
 
     // Declare this before the QML engine so SDL's video and EGL references
     // outlive Qt Quick, but are released before QGuiApplication. Initialization

@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (!$BuildDir) { $BuildDir = Join-Path $root 'build\viewer-x64' }
-if (!$OutputDir) { $OutputDir = Join-Path $root 'build\portable-viewer-x64' }
+if (!$OutputDir) { $OutputDir = Join-Path $root 'build\portable-moonlight-x64' }
 if (Test-Path -LiteralPath $OutputDir) {
     if (Get-ChildItem -LiteralPath $OutputDir -Force | Select-Object -First 1) {
         throw 'Choose a new, empty output directory. Existing pairings and executables are not overwritten.'
@@ -37,7 +37,7 @@ try {
     if ($LASTEXITCODE) { throw 'qmake failed' }
     & $jom "-j$Jobs" release
     if ($LASTEXITCODE) { throw 'Compilation failed' }
-    $exe = Join-Path $out 'MoonlightViewerPlus.exe'
+    $exe = Join-Path $out 'Moonlight.exe'
     Copy-Item -LiteralPath "$build\app\release\Moonlight.exe" -Destination $exe
     Copy-Item "$root\libs\windows\lib\x64\*.dll" -Destination $out
     Copy-Item -LiteralPath "$build\AntiHooking\release\AntiHooking.dll",

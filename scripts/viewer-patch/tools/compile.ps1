@@ -9,7 +9,7 @@ try {
     $opts=@('/nologo','/optimize+','/platform:x64','/utf8output','/codepage:65001','/warn:4',
         '/r:System.dll','/r:System.Core.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
         '/r:System.IO.Compression.dll','/r:Microsoft.CSharp.dll','/resource:build\payload.zip,payload',
-        '/win32manifest:src\app.manifest','build\Release.cs','src\Engine.cs','src\SideBySide.cs','src\Program.cs')
+        '/win32manifest:src\app.manifest','build\Release.cs','src\Engine.cs','src\Program.cs')
     $opts+='src\PanelWindow.cs','/resource:lang\zh-CN.ini,zh-CN','/resource:lang\zh-TW.ini,zh-TW','/resource:lang\en.ini,en'
     $opts+='/win32icon:build\manager.ico','/target:winexe','/out:build\MoonlightPatchManager.exe'
     $flags=@($opts | Where-Object { $_.StartsWith('/') })

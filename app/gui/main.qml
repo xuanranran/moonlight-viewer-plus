@@ -652,7 +652,7 @@ ApplicationWindow {
                     Text {
                         id: wordmark
                         visible: toolBar.width > 700
-                        text: "MOONLIGHT VIEWER+"
+                        text: "MOONLIGHT V+ FOR PC"
                         color: Theme.text
                         font.family: Theme.fontSans
                         font.pointSize: Theme.fontCardTitle

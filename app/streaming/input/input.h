@@ -232,6 +232,8 @@ public:
     bool isCaptureActive();
 
     bool isSystemKeyCaptureActive();
+    bool pointerRegionLocked() const { return m_PointerRegionLockActive; }
+    bool pasteClipboardText();
 
     void setCaptureActive(bool active, bool syncPointer = true);
     void prepareForViewing();
