@@ -1,0 +1,109 @@
+name: Viewer+ Windows x64
+on:
+  push:
+    branches: [codex/native-viewer]
+    paths:
+      - '.github/workflows/viewer-windows.yml'
+      - '.github/actions/setup-windows/**'
+      - 'app/**'
+      - 'moonlight-common-c/**'
+      - 'scripts/build-viewer.ps1'
+      - 'scripts/viewer-patch/**'
+      - 'setup-deps.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: viewer-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    if: github.repository == 'xuanranran/moonlight-viewer-plus'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      CI_VERSION: '6.6.2'
+      VIEWER_REVISION: '2'
+      VIEWER_BASE: 57b79789ae236e03d58909eeed16e2c87dbe89fb
+      STOCK_SHA256: c2276ed4cabad18586bb7adeeab6b112e72c3533bc42221e409aa138e44a8e30
+      LINK: /INCREMENTAL:NO
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Fetch pinned submodules
+        run: git -c core.longpaths=true submodule update --init --recursive --depth 1 --jobs 4
+      - name: Prepare Qt and Windows libraries
+        uses: ./.github/actions/setup-windows
+        with:
+          arch: x64
+      - name: Build portable client
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          set "PATH=%QT_ROOT_DIR%\bin;%GITHUB_WORKSPACE%\scripts;%PATH%"
+          set "CL=/utf-8 /FS"
+          pwsh -NoProfile -File scripts\build-viewer.ps1 -QtDir "%QT_ROOT_DIR%" -BuildDir "%RUNNER_TEMP%\viewer-objects" -OutputDir "%RUNNER_TEMP%\viewer-portable" -Jobs 4
+          if errorlevel 1 exit /b 1
+      - name: Pack verified client files
+        shell: pwsh
+        run: |
+          $dir=Join-Path $env:RUNNER_TEMP 'viewer-portable'
+          $out=Join-Path $env:GITHUB_WORKSPACE 'artifacts'
+          New-Item -Type Directory -Path $out -Force | Out-Null
+          $name="Moonlight-ViewerPlus-$env:CI_VERSION-Windows-x64"
+          $env:VIEWER_OUTPUT=$dir
+          $env:VIEWER_NAME=$name
+          @'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          import os
+          base=Path(os.environ['VIEWER_OUTPUT'])
+          name=os.environ['VIEWER_NAME']
+          for key in ['MoonlightViewerPlus.exe','moonlight-clipboard-helper.exe','portable.dat','Qt6Core.dll','SDL2.dll','SDL3.dll','platforms/qwindows.dll','LICENSE']:
+              if not (base/key).is_file():
+                  raise SystemExit('Missing '+key)
+          with ZipFile('artifacts/'+name+'.zip','w',compression=ZIP_DEFLATED,compresslevel=6) as archive:
+              for f in sorted(base.rglob('*')):
+                  if not f.is_file(): continue
+                  if f.suffix.lower() in ('.ini','.log','.pem','.key','.db','.pfx','.pdb','.json'):
+                      raise SystemExit('Unexpected output file '+f.name)
+                  archive.write(f,name+'/'+f.relative_to(base).as_posix())
+          '@ | python -
+          if ($LASTEXITCODE) { throw 'Packaging failed' }
+          Get-FileHash "$out\$name.zip"
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: ViewerPlus-Windows-x64-${{ github.run_id }}
+          path: artifacts/Moonlight-ViewerPlus-*.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+      - name: Create delta from the pinned public release
+        shell: pwsh
+        run: python scripts/viewer-patch/tools/ci.py prepare
+      - name: Compile patch manager
+        shell: pwsh
+        run: |
+          ./scripts/viewer-patch/tools/icon.ps1
+          ./scripts/viewer-patch/tools/compile.ps1
+      - name: Verify patch round-trip and create artifacts
+        shell: pwsh
+        run: python scripts/viewer-patch/tools/ci.py verify
+      - name: Upload verified manager and adaptation kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: ViewerPlus-Patch-Kit-${{ github.run_id }}
+          path: |
+            artifacts/Moonlight-Patch*.zip
+            artifacts/SHA256SUMS.txt
+            artifacts/build-info.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
