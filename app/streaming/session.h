@@ -1,11 +1,13 @@
 #pragma once
 
 #include <QSemaphore>
+#include "viewer/viewerkeys.h"
 #include <QPoint>
 #include <QJsonArray>
 #include <QQuickWindow>
 
 #include <atomic>
+#include <bitset>
 #include <memory>
 #ifdef HAVE_EASYTIER
 #include "backend/easytier.h"
@@ -132,6 +134,7 @@ class Session : public QObject
     friend class SdlInputHandler;
     friend class DeferredSessionCleanupTask;
     friend class AsyncConnectionStartThread;
+    friend class ViewerSessionTest;
 
 public:
     explicit Session(NvComputer* computer,
@@ -213,6 +216,30 @@ private:
     };
 
     void exec();
+    void setViewerMode(bool watch);
+    void startViewer();
+    void stopViewer();
+    void pollViewer();
+    void publishViewerState();
+    bool viewerCommand(const QString& action, int value = 0);
+    bool handleViewerEvent(SDL_Event& event);
+    void refreshViewerDisplays();
+    ViewerKeys m_ViewerKeys;
+    Uint32 m_ViewerMouseTicks = 0;
+    Uint32 m_ViewerLastPump = 0;
+    Uint32 m_ViewerLastDisplayQuery = 0;
+    int m_ViewerDisplayCount = 1;
+    QString m_ViewerDetection = QStringLiteral("unknown");
+    bool m_ViewerMouseHidden = false;
+    bool m_ViewerDisconnect = false;
+    std::bitset<SDL_NUM_SCANCODES> m_ViewerHeldKeys;
+    Uint32 m_ViewerHeldButtons = 0;
+    bool m_ViewerShowDisplayCount = false;
+    bool m_ViewerPinned = false;
+    bool m_ViewerStarted = false;
+    std::atomic<bool> m_ViewerMetrics{ false };
+    bool m_ViewerLayoutDirty = false;
+    quint64 m_ViewerQuery = 0;
 
     bool startConnectionAsync(const ReconnectBudget* budget);
 

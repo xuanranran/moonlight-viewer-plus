@@ -10,12 +10,10 @@
 
 namespace {
 
-// 颜色与内边距沿用 OverlayManager 里 OverlayDebug（串流中的文字覆盖层）的配置。
 const QColor kText(0xBD, 0xF9, 0xE7);
-const QColor kBackdrop(0, 0, 0, 0x66);
 
-const int kPadding = 4;   // 同 OverlayManager::renderFormattedText
-const int kFieldGap = 10; // 字段之间
+const int kPadding = 4;
+
 const int kRowGap = 2;    // 垂直布局的行距
 const int kValuePx = 18;  // 旧版覆盖层 {18}：名字、数值、单位
 const int kMediumPx = 16; // 旧版覆盖层 {16}：Mbps
@@ -52,6 +50,10 @@ OverlayStatsBar::OverlayStatsBar(QWindow* parent, OverlayWindowMode windowMode)
 
     // 与串流文字覆盖层同一套字体（ModeSeven），中文等缺字交给系统字体回退。
     QStringList families;
+#ifdef Q_OS_WIN32
+    families << QStringLiteral("Arial Rounded MT Bold") << QStringLiteral("FZCuYuan-M03")
+             << QStringLiteral("YouYuan");
+#endif
     families << overlayFontFamily() << UiFont::systemHanFallbackFamilies();
     families.removeAll(QString());
     m_ValueFont.setFamilies(families);
@@ -104,6 +106,9 @@ void OverlayStatsBar::applyPendingSample()
 void OverlayStatsBar::setConfig(const PerfStatsBarConfig& config)
 {
     m_Config = config;
+    m_ValueFont.setPixelSize(qBound(10, config.fontPixels, 24));
+    m_BoldFont.setPixelSize(m_ValueFont.pixelSize());
+    m_MediumFont.setPixelSize(m_ValueFont.pixelSize());
     relayout();
 }
 
@@ -251,8 +256,7 @@ QList<OverlayStatsBar::Field> OverlayStatsBar::buildFields() const
     return fields;
 }
 
-// 字号层次：名字（含接收/解码/渲染帧率）、数值、单位都是 18，整条只有一种字号层次；
-// Mbps 单位是 16；延迟、码率、三个耗时是粗体。
+// Keep a stable slot for each numeric field so neighbouring metrics don't move.
 QList<OverlayStatsBar::Run> OverlayStatsBar::fieldRuns(const Field& field) const
 {
     QList<Run> runs;
@@ -272,6 +276,20 @@ QList<OverlayStatsBar::Run> OverlayStatsBar::fieldRuns(const Field& field) const
     Run value;
     value.font = boldValue ? m_BoldFont : m_ValueFont;
     value.text = field.value;
+    QString prototype;
+    if (field.id == "rx" || field.id == "decodeFps" || field.id == "renderFps")
+        prototype = "888.8";
+    else if (field.id == "loss" || field.id == "bitrate")
+        prototype = "888.88";
+    else if (field.id == "rtt")
+        prototype = "888";
+    else if (field.id.endsWith("Ms"))
+        prototype = "88.88";
+    else if (field.id == "spec")
+        prototype = "8888x8888@888";
+    if (!prototype.isEmpty())
+        value.reserve =
+            qCeil(QFontMetricsF(value.font).horizontalAdvance(prototype + QLatin1Char(' ')));
     runs.append(value);
 
     if (!field.unit.isEmpty()) {
@@ -279,10 +297,13 @@ QList<OverlayStatsBar::Run> OverlayStatsBar::fieldRuns(const Field& field) const
         Run unit;
         unit.font = field.id == QLatin1String("bitrate") ? m_MediumFont : m_ValueFont;
         unit.text = field.unit;
+        if (field.id == "rtt")
+            unit.reserve =
+                qCeil(QFontMetricsF(unit.font).horizontalAdvance(QStringLiteral("± 88ms")));
         runs.append(unit);
     }
 
-    runs.last().gap = kFieldGap;
+    runs.last().gap = m_Config.fieldGap;
     return runs;
 }
 
@@ -299,23 +320,13 @@ void OverlayStatsBar::relayout()
     const QList<Field> fields = buildFields();
     const bool vertical = m_Config.layout == QLatin1String("vertical");
 
-    // V+ 品牌标识：固定第一位，不能单独关闭。
-    Run brand;
-    brand.font = m_ValueFont;
-    brand.text = QStringLiteral("V+");
-    brand.gap = kFieldGap;
-
     QList<QList<Run>> lines;
     if (vertical) {
-        // 垂直：V+ 一行，之后一个字段一行
-        lines.append({ brand });
         for (const Field& field : fields) {
             lines.append(fieldRuns(field));
         }
     } else {
-        // 水平：V+ 与全部字段同一行，放不下只裁右侧，不换行
         QList<Run> line;
-        line.append(brand);
         for (const Field& field : fields) {
             line += fieldRuns(field);
         }
@@ -323,10 +334,17 @@ void OverlayStatsBar::relayout()
     }
 
     int maxLineWidth = 0;
+    const bool hasFields = !fields.isEmpty();
+    if (!hasFields) {
+        m_Lines.clear();
+        requestRepaint();
+        return;
+    }
     for (const QList<Run>& line : lines) {
         int w = 0;
         for (const Run& run : line) {
-            w += qRound(QFontMetricsF(run.font).horizontalAdvance(run.text)) + run.gap;
+            w += qMax(run.reserve, qCeil(QFontMetricsF(run.font).horizontalAdvance(run.text))) +
+                 run.gap;
         }
         if (!line.isEmpty()) {
             w -= line.last().gap;
@@ -386,10 +404,12 @@ void OverlayStatsBar::paintOverlay(QPainter& painter)
 
     painter.setCompositionMode(QPainter::CompositionMode_Source);
     painter.fillRect(0, 0, width(), height(), Qt::transparent);
+    if (m_Lines.isEmpty())
+        return;
     painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
 
-    // 旧版覆盖层的 40% 黑底，铺满整条
-    painter.fillRect(QRect(0, 0, width(), height()), kBackdrop);
+    painter.fillRect(QRect(0, 0, width(), height()),
+                     QColor(10, 17, 24, (100 - qBound(0, m_Config.transparency, 100)) * 255 / 100));
     painter.setPen(kText);
 
     const QFontMetricsF valueMetrics(m_ValueFont);
@@ -403,8 +423,16 @@ void OverlayStatsBar::paintOverlay(QPainter& painter)
         qreal x = kPadding;
         for (const Run& run : line) {
             painter.setFont(run.font);
-            painter.drawText(QPointF(x, baseline), run.text);
-            x += QFontMetricsF(run.font).horizontalAdvance(run.text) + run.gap;
+            const auto advance = QFontMetricsF(run.font).horizontalAdvance(run.text);
+            const int slot = qMax(run.reserve, qCeil(advance));
+            painter.drawText(QPointF(x + (run.reserve ? slot - advance : 0), baseline), run.text);
+            x += slot + run.gap;
+            if (run.gap > 0 && &run != &line.last()) {
+                painter.setPen(QColor(145, 196, 207, 110));
+                painter.drawLine(QPointF(x - run.gap * 0.5, lineTop + 2),
+                                 QPointF(x - run.gap * 0.5, lineTop + lineH - 2));
+                painter.setPen(kText);
+            }
         }
         lineTop += lineH + kRowGap;
     }

@@ -233,7 +233,8 @@ public:
 
     bool isSystemKeyCaptureActive();
 
-    void setCaptureActive(bool active);
+    void setCaptureActive(bool active, bool syncPointer = true);
+    void prepareForViewing();
 
     void updateKeyboardGrabState();
 

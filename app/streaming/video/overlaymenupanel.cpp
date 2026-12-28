@@ -242,11 +242,11 @@ void OverlayMenuPanel::buildMenuLevels()
 #else
             !m_RemoteUsbAvailable;
 #endif
-    top.items.push_back({tr("Host Files"),    m_FileMappingDetail, MenuItemType::Action,
-                         MenuAction::ShowHostFiles, 0, true,
-                         m_FileMappingState == FileMappingState::Available ||
-                         m_FileMappingState == FileMappingState::Open,
-                         separatorAfterHostFiles});
+    top.items.push_back({ tr("Host Files"), m_FileMappingDetail, MenuItemType::Action,
+                          MenuAction::ShowHostFiles, 0, !m_Watching,
+                          m_FileMappingState == FileMappingState::Available ||
+                              m_FileMappingState == FileMappingState::Open,
+                          separatorAfterHostFiles });
     if (m_RemoteUsbAvailable) {
         top.items.push_back(
             { tr("USB Devices"),
@@ -264,12 +264,19 @@ void OverlayMenuPanel::buildMenuLevels()
                          MenuItemType::Action,
                          MenuAction::OpenStylusReplayPanel, 0, true, false, true});
 #endif
-    top.items.push_back({ tr("Mouse"), QString(), MenuItemType::SubMenu, MenuAction::MenuActionMax,
-                          4, true, false, false });
-    top.items.push_back(
-        { tr("Toggle Fullscreen"),
-          m_FullscreenShortcutEnabled ? ShortcutText::streaming(Qt::Key_X) : QString(),
-          MenuItemType::Action, MenuAction::ToggleFullScreen, 0, true, false, false });
+    if (m_Watching) {
+        top.items.push_back({ tr("Resume control"), QStringLiteral("F8"), MenuItemType::Action,
+                              MenuAction::ToggleWatching, 0, true, false, false });
+    } else {
+        top.items.push_back({ tr("Mouse"), QString(), MenuItemType::SubMenu,
+                              MenuAction::MenuActionMax, 4, true, false, false });
+    }
+    top.items.push_back({ tr("Toggle Fullscreen"),
+                          m_Watching                    ? QStringLiteral("F11")
+                          : m_FullscreenShortcutEnabled ? ShortcutText::streaming(Qt::Key_X)
+                                                        : QString(),
+                          MenuItemType::Action, MenuAction::ToggleFullScreen, 0, true, false,
+                          false });
     top.items.push_back({ tr("Playback volume"),
                           {},
                           MenuItemType::SubMenu,
@@ -279,26 +286,34 @@ void OverlayMenuPanel::buildMenuLevels()
                           false,
                           false });
     top.items.push_back({ tr("Microphone"), QString(), MenuItemType::Toggle,
-                          MenuAction::ToggleMicrophone, 0, true, m_MicrophoneEnabled,
+                          MenuAction::ToggleMicrophone, 0, !m_Watching, m_MicrophoneEnabled,
                           !m_HasGamepads }); // separator if no gamepad item follows
     // Only show Gamepad Mouse toggle when a gamepad is actually connected
     if (m_HasGamepads) {
         top.items.push_back({ tr("Gamepad Mouse"), QString(), MenuItemType::Toggle,
-                              MenuAction::ToggleGamepadMouse, 0, true, m_GamepadMouseActive,
+                              MenuAction::ToggleGamepadMouse, 0, !m_Watching, m_GamepadMouseActive,
                               true }); // separator
     }
-    top.items.push_back({ tr("Disconnect"), m_HasGamepads ? m_QuitComboGlyphs : QString(),
+    top.items.push_back({ tr("Disconnect"),
+                          m_Watching      ? QStringLiteral("F6")
+                          : m_HasGamepads ? m_QuitComboGlyphs
+                                          : QString(),
                           MenuItemType::Action, MenuAction::Quit, 0, true, false, false });
     m_MenuLevels.push_back(top);
 
     // === Level 1: Quick Actions (keyboard shortcuts) ===
     MenuLevel shortcuts;
     shortcuts.title = tr("Quick Actions");
-    shortcuts.items.push_back({ tr("Quit Moonlight"), ShortcutText::streaming(Qt::Key_E),
-                                MenuItemType::Action, MenuAction::QuitAndExit, 0, true, false,
-                                true });
-    QString statsDetail = ShortcutText::streaming(Qt::Key_S);
-    if (m_HasGamepads) {
+    if (!m_Watching) {
+        shortcuts.items.push_back({ tr("View only"), QString(), MenuItemType::Action,
+                                    MenuAction::ToggleWatching, 0, true, false, true });
+    }
+    shortcuts.items.push_back(
+        { m_Watching ? tr("Disconnect") : tr("Quit Moonlight"),
+          m_Watching ? QStringLiteral("F6") : ShortcutText::streaming(Qt::Key_E),
+          MenuItemType::Action, MenuAction::QuitAndExit, 0, true, false, true });
+    QString statsDetail = m_Watching ? QStringLiteral("F10") : ShortcutText::streaming(Qt::Key_S);
+    if (m_HasGamepads && !m_Watching) {
         // 手柄组合键与键盘快捷键并列展示,按键名按实体手柄风格显示;
         // swapFaceButtons 时同样补偿到实际要按的物理键
         const int statsFace = m_SwapFaceButtons ? 3 : 2;
@@ -311,15 +326,15 @@ void OverlayMenuPanel::buildMenuLevels()
                                 MenuAction::ToggleStatsOverlay, 0, true, false, false });
     shortcuts.items.push_back({ tr("Compact labels"), QString(), MenuItemType::Toggle,
                                 MenuAction::ToggleStatsCompact, 0, true, m_StatsCompact, true });
-    shortcuts.items.push_back({ tr("Minimize"), ShortcutText::streaming(Qt::Key_D),
-                                MenuItemType::Action, MenuAction::ToggleMinimize, 0, true, false,
-                                true });
+    shortcuts.items.push_back(
+        { tr("Minimize"), m_Watching ? QString() : ShortcutText::streaming(Qt::Key_D),
+          MenuItemType::Action, MenuAction::ToggleMinimize, 0, true, false, true });
     shortcuts.items.push_back({ tr("Paste Clipboard"), ShortcutText::streaming(Qt::Key_V),
-                                MenuItemType::Action, MenuAction::PasteText, 0, true, false,
+                                MenuItemType::Action, MenuAction::PasteText, 0, !m_Watching, false,
                                 false });
     shortcuts.items.push_back({ tr("Pointer Region Lock"), ShortcutText::streaming(Qt::Key_L),
-                                MenuItemType::Action, MenuAction::TogglePointerRegionLock, 0, true,
-                                false, false });
+                                MenuItemType::Action, MenuAction::TogglePointerRegionLock, 0,
+                                !m_Watching, false, false });
     m_MenuLevels.push_back(shortcuts);
 
     // === Level 2: Bitrate (piecewise-linear scrubber row + presets) ===
@@ -490,6 +505,20 @@ void OverlayMenuPanel::updateMouseState(bool absolute, bool localCursor, bool su
 // ---------------------------------------------------------------------------
 // Dynamic state updates
 // ---------------------------------------------------------------------------
+
+void OverlayMenuPanel::updateViewing(bool watch)
+{
+    if (m_Watching != watch) {
+        m_Watching = watch;
+        m_CurrentLevel = 0;
+        m_FirstRow = 0;
+        m_HoveredIndex = -1;
+        cancelSliderDrag();
+        buildMenuLevels();
+        if (m_Visible)
+            forceRepaint();
+    }
+}
 
 void OverlayMenuPanel::updateMicrophoneState(bool enabled)
 {
@@ -1346,6 +1375,8 @@ void OverlayMenuPanel::paintOverlay(QPainter& p)
             }
         }
         switch (item.action) {
+        case MenuAction::ToggleWatching:
+            return QStringLiteral("cat-input");
         case MenuAction::ToggleFullScreen: return QStringLiteral("cat-display");
         case MenuAction::ShowHostFiles: return QStringLiteral("menu-files");
         case MenuAction::ToggleMicrophone: return QStringLiteral("menu-microphone");

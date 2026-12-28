@@ -1,0 +1,29 @@
+// Build the pinned, unmodified input transport under internal names. Callers
+// including Connection.c (which normally nudges the host mouse at startup)
+// must cross viewerinput.cpp. InputStream.c calls between internal helpers
+// deliberately stay inside the already acquired send boundary.
+#define LiSendMouseMoveEvent NativeLiSendMouseMoveEvent
+#define LiSendMousePositionEvent NativeLiSendMousePositionEvent
+#define LiSendMouseMoveAsMousePositionEvent NativeLiSendMouseMoveAsMousePositionEvent
+#define LiSendMouseButtonEvent NativeLiSendMouseButtonEvent
+#define LiSendKeyboardEvent2 NativeLiSendKeyboardEvent2
+#define LiSendKeyboardEvent NativeLiSendKeyboardEvent
+#define LiSendUtf8TextEvent NativeLiSendUtf8TextEvent
+#define LiSendControllerEvent NativeLiSendControllerEvent
+#define LiSendMultiControllerEvent NativeLiSendMultiControllerEvent
+#define LiSendHighResScrollEvent NativeLiSendHighResScrollEvent
+#define LiSendScrollEvent NativeLiSendScrollEvent
+#define LiSendHighResHScrollEvent NativeLiSendHighResHScrollEvent
+#define LiSendHScrollEvent NativeLiSendHScrollEvent
+#define LiSendTouchEvent NativeLiSendTouchEvent
+#define LiSendTouchpadEvent NativeLiSendTouchpadEvent
+#define LiSendTouchpadFrameEvent NativeLiSendTouchpadFrameEvent
+#define LiSendPenEvent NativeLiSendPenEvent
+#define LiSendControllerArrivalEvent NativeLiSendControllerArrivalEvent
+#define LiSendControllerTouchEvent2 NativeLiSendControllerTouchEvent2
+#define LiSendControllerTouchEvent NativeLiSendControllerTouchEvent
+#define LiSendControllerMotionEvent NativeLiSendControllerMotionEvent
+#define LiSendControllerMotionFrame NativeLiSendControllerMotionFrame
+#define LiSendControllerBatteryEvent NativeLiSendControllerBatteryEvent
+
+#include "moonlight-common-c/src/InputStream.c"

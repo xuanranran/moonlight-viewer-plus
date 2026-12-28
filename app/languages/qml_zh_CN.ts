@@ -564,6 +564,10 @@
             <source>Host default</source>
             <translation>跟随主机</translation>
         </message>
+        <message>
+            <source>Start in view-only mode on this PC</source>
+            <translation>这台主机默认仅观看</translation>
+        </message>
     </context>
     <context>
         <name>BackgroundSourceDialog</name>
@@ -3205,6 +3209,14 @@
             <source>Connecting</source>
             <translation>正在连接</translation>
         </message>
+        <message>
+            <source>Resume control</source>
+            <translation>恢复控制</translation>
+        </message>
+        <message>
+            <source>View only</source>
+            <translation>仅观看</translation>
+        </message>
     </context>
     <context>
         <name>PcView</name>
@@ -4682,6 +4694,38 @@
             <source>Streaming over the remote direct connection.</source>
             <translation>正在通过异地直连串流。</translation>
         </message>
+        <message>
+            <source>Remote input is disabled in view-only mode.</source>
+            <translation>仅观看时已停用远端输入</translation>
+        </message>
+        <message>
+            <source>View only · F8 to resume control</source>
+            <translation>仅观看 · F8 恢复控制</translation>
+        </message>
+        <message>
+            <source>View only · Some shortcuts are in use. Use the overlay menu.</source>
+            <translation>仅观看 · 部分快捷键已被占用，请使用悬浮菜单</translation>
+        </message>
+        <message>
+            <source>Remote displays · %1</source>
+            <translation>远端显示器 · %1 台</translation>
+        </message>
+        <message>
+            <source>The host did not return a display list.</source>
+            <translation>主机未返回显示器列表</translation>
+        </message>
+        <message>
+            <source>Control resumed · View-only shortcuts released</source>
+            <translation>已恢复控制 · 快捷键已释放</translation>
+        </message>
+        <message>
+            <source>Remote displays · Manually set to %1</source>
+            <translation>远端显示器 · 手动设置 %1 台</translation>
+        </message>
+        <message>
+            <source>Checking remote displays…</source>
+            <translation>正在读取远端显示器…</translation>
+        </message>
     </context>
     <context>
         <name>SettingsView</name>
@@ -4784,6 +4828,10 @@
         <message>
             <source>Advanced Settings</source>
             <translation>高级设置</translation>
+        </message>
+        <message>
+            <source>Viewer &amp; Web</source>
+            <translation>观看与遥控</translation>
         </message>
     </context>
     <context>
@@ -6056,6 +6104,135 @@
             <message>
             <source>Failed to start the preview.</source>
             <translation>预览启动失败。</translation>
+        </message>
+    </context>
+    <context>
+        <name>ViewerSettingsPage</name>
+        <message>
+            <source>Not paired</source>
+            <translation>未配对</translation>
+        </message>
+        <message>
+            <source>Paused</source>
+            <translation>已暂停</translation>
+        </message>
+        <message>
+            <source>Pairing…</source>
+            <translation>正在配对…</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>正在连接…</translation>
+        </message>
+        <message>
+            <source>Connected</source>
+            <translation>已连接</translation>
+        </message>
+        <message>
+            <source>Offline. Reconnecting…</source>
+            <translation>离线，正在重连</translation>
+        </message>
+        <message>
+            <source>Device credentials expired. Pair again.</source>
+            <translation>设备凭据已失效，请重新配对</translation>
+        </message>
+        <message>
+            <source>Check the address and the 12-character pairing code.</source>
+            <translation>请检查地址和 12 位接入码</translation>
+        </message>
+        <message>
+            <source>Pairing failed. Check the address or get a new code.</source>
+            <translation>接入失败，请核对地址或生成新的接入码</translation>
+        </message>
+        <message>
+            <source>View-only mode</source>
+            <translation>仅观看模式</translation>
+        </message>
+        <message>
+            <source>Watch video and listen to audio. Changing modes sends no shortcuts to the game.</source>
+            <translation>只接收画面和声音。切换模式不会向游戏发送快捷键。</translation>
+        </message>
+        <message>
+            <source>Start new streams in view-only mode</source>
+            <translation>新串流默认仅观看</translation>
+        </message>
+        <message>
+            <source>Pause mouse, keyboard, gamepad, touch, clipboard, microphone and USB forwarding. Right-click an app to set a preference for that PC.</source>
+            <translation>暂停键鼠、手柄、触控、剪贴板、麦克风和 USB 转发。右键应用可单独记住主机偏好。</translation>
+        </message>
+        <message>
+            <source>Hide the local pointer</source>
+            <translation>隐藏本地鼠标</translation>
+        </message>
+        <message>
+            <source>Hide the pointer when idle over the stream. Move it to show it again. Set to 0 to keep it visible.</source>
+            <translation>指针在画面内静止后隐藏，移动即可恢复。0 秒表示不隐藏。</translation>
+        </message>
+        <message>
+            <source>seconds</source>
+            <translation>秒</translation>
+        </message>
+        <message>
+            <source>View-only shortcuts</source>
+            <translation>观看时的本地按键</translation>
+        </message>
+        <message>
+            <source>F6 Disconnect    F7 Displays    F8 Resume control    F9 Pin    F10 Stats    F11 Fullscreen
+Resuming control releases these keys. Use the overlay menu or web console to return to view-only mode.</source>
+            <translation>F6 断开　F7 显示器信息　F8 恢复控制　F9 置顶　F10 统计　F11 全屏
+恢复控制后释放 F 键。用悬浮菜单或网页重新进入仅观看。</translation>
+        </message>
+        <message>
+            <source>LAN remote control</source>
+            <translation>局域网遥控台</translation>
+        </message>
+        <message>
+            <source>Get a single-use code in Devices → Add a computer on the web console. Use HTTP only on a trusted network.</source>
+            <translation>从网页的「设备管理 → 接入新电脑」生成一次性接入码。仅在可信网络使用 HTTP。</translation>
+        </message>
+        <message>
+            <source>Console address</source>
+            <translation>控制台地址</translation>
+        </message>
+        <message>
+            <source>Enter the LAN IP address and port. The default port is 18796.</source>
+            <translation>输入局域网 IP 和端口，默认端口为 18796。</translation>
+        </message>
+        <message>
+            <source>Single-use pairing code</source>
+            <translation>一次性接入码</translation>
+        </message>
+        <message>
+            <source>After pairing, select Discover devices in the web console and add this PC.</source>
+            <translation>接入后请在网页点「发现设备」，添加本机。</translation>
+        </message>
+        <message>
+            <source>Pairing</source>
+            <translation>接入中</translation>
+        </message>
+        <message>
+            <source>Pair</source>
+            <translation>接入</translation>
+        </message>
+        <message>
+            <source>Allow web control</source>
+            <translation>允许网页控制</translation>
+        </message>
+        <message>
+            <source>Turning this off keeps the pairing. You can still stream independently.</source>
+            <translation>关闭后保留配对，电脑端可以独立串流。</translation>
+        </message>
+        <message>
+            <source>Discovery port UDP %1</source>
+            <translation>发现端口 UDP %1</translation>
+        </message>
+        <message>
+            <source>This client initiates the connection to the web console.</source>
+            <translation>网页控制由本机客户端主动连接。</translation>
+        </message>
+        <message>
+            <source>Unpair</source>
+            <translation>解除配对</translation>
         </message>
     </context>
 </TS>

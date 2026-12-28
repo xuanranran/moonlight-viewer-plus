@@ -47,6 +47,11 @@ INCLUDEPATH += $$OUT_PWD/generated
 
 TEMPLATE = app
 
+INCLUDEPATH += $$PWD/../moonlight-common-c
+SOURCES += viewer/viewerconsole.cpp viewer/viewersession.cpp viewer/viewerkeys.cpp
+HEADERS += viewer/viewerconsole.h viewer/viewerkeys.h
+win32: LIBS += -lcrypt32
+
 include(../file-mapping/file-mapping.pri)
 
 # The following define makes your compiler emit warnings if you use
@@ -828,8 +833,8 @@ unix:!macx: {
 win32 {
     RC_ICONS = moonlight.ico
     QMAKE_TARGET_COMPANY = Moonlight V+ Project
-    QMAKE_TARGET_DESCRIPTION = Moonlight V+ for PC Game Streaming Client
-    QMAKE_TARGET_PRODUCT = Moonlight V+ for PC
+    QMAKE_TARGET_DESCRIPTION = Moonlight Viewer+ native viewing client
+    QMAKE_TARGET_PRODUCT = Moonlight Viewer+
 
     CONFIG -= embed_manifest_exe
     QMAKE_LFLAGS += /MANIFEST:embed /MANIFESTINPUT:$${PWD}/Moonlight.exe.manifest

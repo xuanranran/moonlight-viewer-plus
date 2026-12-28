@@ -1,0 +1,446 @@
+#include "viewerconsole.h"
+
+#include <QCoreApplication>
+#include <QHostInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QMessageAuthenticationCode>
+#include <QNetworkDatagram>
+#include <QNetworkProxy>
+#include <QNetworkReply>
+#include <QRegularExpression>
+#include <QSettings>
+#include <QUuid>
+#include <QUrl>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <wincrypt.h>
+#endif
+
+namespace {
+constexpr int ResponseLimit = 8192;
+QString hostSetting(const QString& id)
+{
+    return "viewer/hosts/" + QString::fromLatin1(id.toUtf8().toHex()) + "/watch";
+}
+
+QByteArray protect(const QByteArray& value, bool save)
+{
+    if (value.isEmpty())
+        return {};
+#ifdef Q_OS_WIN
+    // Only this Windows account may reuse the device credential. Never persist
+    // an enrollment code, a web login or the remote Sunshine credentials.
+    DATA_BLOB input{ static_cast<DWORD>(value.size()),
+                     reinterpret_cast<BYTE*>(const_cast<char*>(value.constData())) };
+    DATA_BLOB output{};
+    BOOL ok = save ? CryptProtectData(&input, L"Moonlight Viewer+", nullptr, nullptr, nullptr,
+                                      CRYPTPROTECT_UI_FORBIDDEN, &output)
+                   : CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr,
+                                        CRYPTPROTECT_UI_FORBIDDEN, &output);
+    if (!ok)
+        return {};
+    QByteArray result(reinterpret_cast<char*>(output.pbData), static_cast<int>(output.cbData));
+    SecureZeroMemory(output.pbData, output.cbData);
+    LocalFree(output.pbData);
+    return result;
+#else
+    Q_UNUSED(save)
+    // Non-Windows builds currently use an in-memory pairing only.
+    return {};
+#endif
+}
+
+bool hexText(const QString& value, int length)
+{
+    static const QRegularExpression hex(QStringLiteral("^[0-9a-f]+$"));
+    return value.size() == length && hex.match(value).hasMatch();
+}
+QNetworkRequest requestFor(const QString& addr, const QString& path)
+{
+    QNetworkRequest req(QUrl(addr + path));
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                     QNetworkRequest::ManualRedirectPolicy);
+    req.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    req.setTransferTimeout(6000);
+    return req;
+}
+void limit(QNetworkReply* reply)
+{
+    QObject::connect(reply, &QIODevice::readyRead, reply, [reply] {
+        if (reply->bytesAvailable() > ResponseLimit)
+            reply->abort();
+    });
+}
+}
+
+ViewerConsole& ViewerConsole::instance()
+{
+    static auto* v = new ViewerConsole(QCoreApplication::instance());
+    return *v;
+}
+
+ViewerConsole::ViewerConsole(QObject* parent) : QObject(parent)
+{
+    QSettings s;
+    m_Auto = s.value("viewer/auto", true).toBool();
+    m_Delay = qBound(0, s.value("viewer/delay", 10).toInt(), 120);
+    m_Font = qBound(10, s.value("viewer/font", 15).toInt(), 24);
+    m_Gap = qBound(8, s.value("viewer/gap", 24).toInt(), 48);
+    m_Transparency = qBound(0, s.value("viewer/transparency", 7).toInt(), 100);
+    m_Name = QHostInfo::localHostName().left(48);
+    if (m_Name.isEmpty())
+        m_Name = QStringLiteral("Viewer PC");
+    m_Address = s.value("viewer/server").toString();
+    m_Id = s.value("viewer/id").toString();
+    m_Port = s.value("viewer/udp", 18797).toInt();
+    if (validAddress(m_Address) && hexText(m_Id, 32)) {
+        m_Key = protect(s.value("viewer/device").toByteArray(), false);
+        if (!hexText(QString::fromLatin1(m_Key), 64))
+            m_Key.clear();
+    }
+    m_Network.setProxy(QNetworkProxy::NoProxy);
+    m_PollTimer.setSingleShot(true);
+    connect(&m_PollTimer, &QTimer::timeout, this, &ViewerConsole::poll);
+    connect(&m_AnnounceTimer, &QTimer::timeout, this, [this] { announce("hello", {}, m_Port); });
+    connect(&m_Udp, &QUdpSocket::readyRead, this, [this] {
+        const auto server = QHostAddress(QUrl(m_Address).host());
+        while (m_Udp.hasPendingDatagrams()) {
+            const auto datagram = m_Udp.receiveDatagram(1025);
+            if (!m_Enabled || datagram.data().size() > 1024 || datagram.senderAddress() != server ||
+                datagram.senderPort() < 1024)
+                continue;
+            const auto p = QJsonDocument::fromJson(datagram.data()).object();
+            const auto nonce = p["nonce"].toString();
+            if (p["protocol"].toString() == "MLC/1" && p["kind"].toString() == "probe" &&
+                hexText(nonce, 32))
+                announce("reply", nonce.toLatin1(), datagram.senderPort());
+        }
+    });
+    m_Status = paired() ? Paused : NotPaired;
+    if (paired() && s.value("viewer/enabled", false).toBool())
+        setEnabled(true);
+}
+
+bool ViewerConsole::validAddress(const QString& text)
+{
+    const QUrl url(text, QUrl::StrictMode);
+    const QHostAddress addr(url.host());
+    if (!url.isValid() || (url.scheme() != "http" && url.scheme() != "https") ||
+        url.hasFragment() || url.hasQuery() || !url.userInfo().isEmpty() || !url.path().isEmpty() ||
+        url.port() < 1024 || url.port() > 65535 || addr.protocol() != QAbstractSocket::IPv4Protocol)
+        return false;
+    const auto ip = addr.toIPv4Address();
+    return (ip >> 24) == 127 || (ip >> 24) == 10 || (ip >> 20) == 0xac1 || (ip >> 16) == 0xc0a8;
+}
+
+void ViewerConsole::setAutoWatch(bool value)
+{
+    m_Auto = value;
+    QSettings().setValue("viewer/auto", value);
+    emit preferencesChanged();
+}
+bool ViewerConsole::watchFor(const QString& hostId) const
+{
+    return hostId.isEmpty() ? m_Auto : QSettings().value(hostSetting(hostId), m_Auto).toBool();
+}
+void ViewerConsole::remember(const QString& hostId, bool watch)
+{
+    if (hostId.isEmpty())
+        return;
+    QSettings().setValue(hostSetting(hostId), watch);
+    emit preferencesChanged();
+}
+void ViewerConsole::setDelay(int seconds)
+{
+    if (seconds < 0 || seconds > 120)
+        return;
+    m_Delay = seconds;
+    QSettings().setValue("viewer/delay", seconds);
+    emit preferencesChanged();
+}
+void ViewerConsole::setStatus(Status status)
+{
+    if (m_Status != status) {
+        m_Status = status;
+        emit statusChanged();
+    }
+}
+void ViewerConsole::stop()
+{
+    ++m_Generation;
+    m_Enabled = false;
+    m_Joining = false;
+    m_PollTimer.stop();
+    m_AnnounceTimer.stop();
+    m_Udp.close();
+    m_Command = {};
+    m_Ack.clear();
+    m_Seen.clear();
+    if (m_Active) {
+        auto* old = m_Active.data();
+        m_Active = nullptr;
+        old->abort();
+    }
+}
+void ViewerConsole::forget()
+{
+    stop();
+    m_Address.clear();
+    m_Key.clear();
+    m_Id.clear();
+    QSettings s;
+    for (const char* key : { "server", "id", "device", "udp", "enabled" })
+        s.remove(QStringLiteral("viewer/") + key);
+    setStatus(NotPaired);
+    emit statusChanged();
+}
+void ViewerConsole::enroll(const QString& input, QString code)
+{
+    if (m_Joining || paired())
+        return;
+    QString addr = input.trimmed();
+    while (addr.endsWith('/'))
+        addr.chop(1);
+    code = code.trimmed().remove('-').toLower();
+    if (!validAddress(addr) || !hexText(code, 12)) {
+        setStatus(InvalidPairing);
+        return;
+    }
+    stop();
+    m_Joining = true;
+    m_Address = addr;
+    setStatus(Pairing);
+    emit statusChanged();
+    auto* reply = m_Network.post(requestFor(addr, "/api/enroll"),
+                                 QJsonDocument(QJsonObject{ { "name", m_Name }, { "code", code } })
+                                     .toJson(QJsonDocument::Compact));
+    m_Active = reply;
+    limit(reply);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gen = m_Generation] {
+        reply->deleteLater();
+        if (gen != m_Generation)
+            return;
+        m_Active = nullptr;
+        m_Joining = false;
+        const auto obj = QJsonDocument::fromJson(reply->read(ResponseLimit)).object();
+        auto id = obj["id"].toString(), key = obj["agent"].toString();
+        int port = obj["port"].toInt(-1);
+        if (reply->error() != QNetworkReply::NoError ||
+            reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200 ||
+            !hexText(id, 32) || !hexText(key, 64) || (port != 0 && (port < 1024 || port > 65535))) {
+            setStatus(PairingFailed);
+            emit statusChanged();
+            return;
+        }
+        m_Id = id;
+        m_Key = key.toLatin1();
+        m_Port = port;
+        QSettings s;
+        s.setValue("viewer/device", protect(m_Key, true));
+        s.setValue("viewer/id", id);
+        s.setValue("viewer/server", m_Address);
+        s.setValue("viewer/udp", port);
+        s.sync();
+        setEnabled(true);
+    });
+}
+void ViewerConsole::setEnabled(bool value)
+{
+    if (m_Joining || value == m_Enabled || (value && !paired()))
+        return;
+    stop();
+    QSettings().setValue("viewer/enabled", value);
+    if (value)
+        connectConsole();
+    else
+        setStatus(Paused);
+    emit statusChanged();
+}
+void ViewerConsole::connectConsole()
+{
+    m_Enabled = true;
+    m_Retry = 1000;
+    setStatus(Connecting);
+    if (m_Port >= 1024 && m_Port <= 65535) {
+        if (m_Udp.bind(QHostAddress::AnyIPv4, 18797, QUdpSocket::DontShareAddress) ||
+            m_Udp.bind(QHostAddress::AnyIPv4, 0, QUdpSocket::DontShareAddress)) {
+            announce("hello", {}, m_Port);
+            m_AnnounceTimer.start(10000);
+        }
+    }
+    m_PollTimer.start(0);
+}
+void ViewerConsole::announce(const QByteArray& kind, const QByteArray& nonce, quint16 port)
+{
+    if (!m_Enabled || !m_Udp.localPort())
+        return;
+    const auto local = m_Udp.localPort();
+    QByteArray text = "MLC/1\n" + kind + '\n' + nonce + '\n' + m_Id.toLatin1() + '\n' +
+                      m_Name.toUtf8() + '\n' + QByteArray::number(local);
+    auto mac = QMessageAuthenticationCode::hash(text, m_Key, QCryptographicHash::Sha256).toHex();
+    QJsonObject p{ { "protocol", "MLC/1" },
+                   { "kind", QString::fromLatin1(kind) },
+                   { "nonce", QString::fromLatin1(nonce) },
+                   { "id", m_Id },
+                   { "name", m_Name },
+                   { "localPort", local },
+                   { "mac", QString::fromLatin1(mac) } };
+    m_Udp.writeDatagram(QJsonDocument(p).toJson(QJsonDocument::Compact),
+                        QHostAddress(QUrl(m_Address).host()), port);
+}
+void ViewerConsole::attach(const QString& name)
+{
+    detach();
+    m_Session = QUuid::createUuid().toString(QUuid::Id128);
+    m_Window = { { "host", name }, { "session", m_Session }, { "shortcutMode", "viewer" } };
+}
+void ViewerConsole::update(const QJsonObject& window)
+{
+    for (auto it = window.begin(); it != window.end(); ++it)
+        m_Window[it.key()] = it.value();
+}
+void ViewerConsole::detach()
+{
+    m_Session.clear();
+    m_Window = {};
+    m_Sample = {};
+    if (pending())
+        complete(false);
+}
+void ViewerConsole::poll()
+{
+    if (!m_Enabled || m_Active || pending())
+        return;
+    QJsonObject msg = m_Window;
+    if (!m_Session.isEmpty()) {
+        auto window = m_Window;
+        if (!m_Sample.isEmpty())
+            window["metrics"] = m_Sample;
+        msg["streams"] = QJsonArray{ window };
+    }
+    msg["id"] = m_Id;
+    msg["name"] = m_Name;
+    msg["auto"] = m_Auto;
+    msg["delay"] = m_Delay;
+    msg["style"] = QJsonObject{ { "font", m_Font },
+                                { "gap", m_Gap },
+                                { "transparency", m_Transparency },
+                                { "enabled", true } };
+    msg["ack"] = m_Ack;
+    msg["ok"] = m_AckOK;
+    auto req = requestFor(m_Address, "/agent");
+    req.setRawHeader("Authorization", "Bearer " + m_Key);
+    auto* reply = m_Network.post(req, QJsonDocument(msg).toJson(QJsonDocument::Compact));
+    m_Active = reply;
+    limit(reply);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gen = m_Generation] {
+        reply->deleteLater();
+        if (gen != m_Generation || !m_Enabled)
+            return;
+        m_Active = nullptr;
+        auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const auto result = QJsonDocument::fromJson(reply->read(ResponseLimit));
+        if (reply->error() != QNetworkReply::NoError || status != 200 || !result.isObject()) {
+            setStatus(status == 401 ? Rejected : Retrying);
+            m_PollTimer.start(m_Retry);
+            m_Retry = qMin(15000, m_Retry * 2);
+            return;
+        }
+        setStatus(Online);
+        m_Retry = 1000;
+        m_Ack.clear();
+        receive(result.object());
+        if (!pending() && !m_PollTimer.isActive())
+            m_PollTimer.start(40);
+    });
+}
+void ViewerConsole::receive(const QJsonObject& command)
+{
+    const auto ticket = command["ticket"].toString();
+    if (ticket.isEmpty() || ticket.size() > 96)
+        return;
+    m_Command = command;
+    m_Received.start();
+    if (m_Seen.contains(ticket)) {
+        complete(false);
+        return;
+    }
+    m_Seen.enqueue(ticket);
+    if (m_Seen.size() > 128)
+        m_Seen.dequeue();
+    if (m_Session.isEmpty())
+        dispatch({});
+}
+void ViewerConsole::complete(bool ok)
+{
+    m_Ack = m_Command["ticket"].toString();
+    m_AckOK = ok;
+    m_Command = {};
+    if (m_Enabled)
+        m_PollTimer.start(0);
+}
+void ViewerConsole::dispatch(const Handler& handler)
+{
+    if (!pending())
+        return;
+    bool ok = apply(handler);
+    if (pending())
+        complete(ok);
+}
+bool ViewerConsole::isLocalAction(const QString& name)
+{
+    static const QStringList allowed = { "disconnect",      "mode",           "pin",
+                                         "stats",           "full",           "count",
+                                         "window.minimize", "window.restore", "menu.toggle",
+                                         "audio.mute",      "stats.compact",  "mouse.mode",
+                                         "cursor.toggle" };
+    return allowed.contains(name);
+}
+bool ViewerConsole::apply(const Handler& handler)
+{
+    if (!m_Received.isValid() || m_Received.elapsed() > 3000 || !m_Command["session"].isString() ||
+        m_Command["session"].toString() != m_Session)
+        return false;
+    const auto action = m_Command["action"].toString();
+    int value = m_Command["value"].toInt(-1);
+    if (action == "auto" && (value == 0 || value == 1)) {
+        setAutoWatch(value == 1);
+        return true;
+    }
+    if (action == "delay" && value >= 0 && value <= 120) {
+        setDelay(value);
+        return true;
+    }
+    if (action == "style") {
+        auto style = m_Command["style"].toObject();
+        int font = style["font"].toInt(), gap = style["gap"].toInt(),
+            alpha = style["transparency"].toInt(-1);
+        if (font < 10 || font > 24 || gap < 8 || gap > 48 || alpha < 0 || alpha > 100)
+            return false;
+        m_Font = font;
+        m_Gap = gap;
+        m_Transparency = alpha;
+        QSettings s;
+        s.setValue("viewer/font", font);
+        s.setValue("viewer/gap", gap);
+        s.setValue("viewer/transparency", alpha);
+        emit preferencesChanged();
+        return true;
+    }
+    if (m_Session.isEmpty() || !handler || !isLocalAction(action))
+        return false;
+    if (action == "mode" || action == "pin") {
+        const auto expected = m_Command["expected"];
+        if (!expected.isBool() || expected != m_Window[action == "mode" ? "watch" : "top"])
+            return false;
+    }
+    if (action == "count" ? (value < 0 || value > 12) : value != 0)
+        return false;
+    if (action == "mouse.mode" && m_Window["watch"].toBool())
+        return false;
+    return handler(action, value);
+}

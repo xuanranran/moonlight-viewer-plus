@@ -8,6 +8,7 @@ import QtQuick.Controls
 import QtQuick.Window 2.2
 
 import AppModel 1.0
+import ViewerConsole 1.0
 import ComputerManager 1.0
 import SdlGamepadKeyNavigation 1.0
 import StreamingPreferences 1.0
@@ -792,6 +793,20 @@ CenteredGridView {
                 NavigableMenuItem {
                     text: model.running ? qsTr("Resume Game") : qsTr("Launch Game")
                     onTriggered: launchOrResumeSelectedApp(true)
+                }
+                NavigableMenuItem {
+                    property string hostId: appModel.viewerHostId()
+                    text: qsTr("Start in view-only mode on this PC")
+                    checkable: true
+                    checked: ViewerConsole.watchFor(hostId)
+                    onTriggered: ViewerConsole.remember(hostId, checked)
+                    Connections {
+                        target: ViewerConsole
+                        function onPreferencesChanged() {
+                            hostWatchItem.checked = ViewerConsole.watchFor(hostWatchItem.hostId)
+                        }
+                    }
+                    id: hostWatchItem
                 }
                 NavigableMenuItem {
                     text: qsTr("Quit Game")

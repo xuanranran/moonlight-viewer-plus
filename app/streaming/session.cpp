@@ -4,6 +4,8 @@
 #include "video/perfstatscatalog.h"
 #include "video/overlaystatsbar.h"
 #include "clipboardhelperclient.h"
+#include "viewer/viewerconsole.h"
+#include "viewerinput.h"
 #include "filemappingclient.h"
 #include "filemappingux.h"
 #include "settings/streamingpreferences.h"
@@ -777,7 +779,7 @@ void Session::clSetHdrMode(bool enabled, void* hdrMetadata)
 void Session::clClipboardData(const char* data, int length)
 {
     Session* session = s_ActiveSession;
-    if (session == nullptr) {
+    if (session == nullptr || ViewerInput::watching()) {
         return;
     }
 
@@ -1381,7 +1383,7 @@ void Session::updateRemoteUsbMenuState()
     }
 
     m_MenuPanel->updateRemoteUsbState(
-        m_Preferences->usbForwardingEnabled, m_RemoteUsbState,
+        m_Preferences->usbForwardingEnabled && !ViewerInput::watching(), m_RemoteUsbState,
         m_RemoteUsbDevices, m_RemoteUsbActiveDeviceId, m_RemoteUsbDetail);
 }
 
@@ -1463,6 +1465,8 @@ void Session::enumerateRemoteUsb()
 
 void Session::startRemoteUsb(const QString &deviceId)
 {
+    if (ViewerInput::watching())
+        return;
     if (!m_Preferences->usbForwardingEnabled || deviceId.isEmpty()) {
         return;
     }
@@ -1565,6 +1569,8 @@ void Session::startRemoteUsb(const QString &deviceId)
 
 void Session::startConfiguredRemoteUsb(UsbForwarding::TunnelConfig config)
 {
+    if (ViewerInput::watching())
+        return;
 #ifdef Q_OS_DARWIN
     /* macOS has no resident USB/IP service: spawn the bundled moonlight-usbd
      * for this device and point the tunnel at its ephemeral loopback port.
@@ -1800,7 +1806,8 @@ bool Session::initialize(QQuickWindow* qtWindow, const QSize& decoderLimit)
         break;
     }
 
-    m_StreamConfig.enableMic = m_Preferences->enableMicrophone;
+    m_StreamConfig.enableMic =
+        m_Preferences->enableMicrophone && !ViewerConsole::instance().watchFor(m_Computer->uuid);
 
     LiInitializeAudioCallbacks(&m_AudioCallbacks);
     m_AudioCallbacks.init = arInit;
@@ -2450,6 +2457,7 @@ private:
     {
         // Allow another session to start now that we're cleaned up
         Session::s_ActiveSession = nullptr;
+        ViewerInput::end();
         Session::s_ActiveSessionSemaphore.release();
 
         // Notify that the session is ready to be cleaned up
@@ -2459,9 +2467,8 @@ private:
     void run() override
     {
         // Only quit the running app if our session terminated gracefully
-        bool shouldQuit =
-                !m_Session->m_UnexpectedTermination &&
-                m_Session->m_Preferences->quitAppAfter;
+        bool shouldQuit = !m_Session->m_UnexpectedTermination && !m_Session->m_ViewerDisconnect &&
+                          !ViewerInput::watching() && m_Session->m_Preferences->quitAppAfter;
 
         // Notify the UI
         if (shouldQuit) {
@@ -3027,15 +3034,15 @@ void Session::showQtOverlayMenu(std::optional<QPoint> pointerGlobalPosition,
 
     // Rebuild for the current gamepad set before applying dynamic menu state.
     GamepadUiStyle gamepadUiStyle = m_InputHandler->getGamepadUiStyle();
-    m_MenuPanel->setGamepadHints(m_InputHandler->hasConnectedGamepads(), gamepadUiStyle,
-                                 m_Preferences->swapFaceButtons,
+    m_MenuPanel->setGamepadHints(!ViewerInput::watching() && m_InputHandler->hasConnectedGamepads(),
+                                 gamepadUiStyle, m_Preferences->swapFaceButtons,
                                  m_InputHandler->getGamepadQuitEnabled()
                                      ? SdlInputHandler::gamepadQuitComboText(
                                            gamepadUiStyle, m_InputHandler->getGamepadQuitCombo(),
                                            m_Preferences->swapFaceButtons)
                                      : QString());
 
-    if (m_Preferences->usbForwardingEnabled &&
+    if (!ViewerInput::watching() && m_Preferences->usbForwardingEnabled &&
         m_RemoteUsbState != OverlayMenuPanel::RemoteUsbState::Opening &&
         m_RemoteUsbState != OverlayMenuPanel::RemoteUsbState::Open &&
         m_RemoteUsbState != OverlayMenuPanel::RemoteUsbState::Stopping) {
@@ -3212,6 +3219,25 @@ void Session::syncQtOverlayWindowsWithSdlWindowState()
 
 void Session::dispatchQtMenuAction(OverlayMenuPanel::MenuAction action)
 {
+    using Action = OverlayMenuPanel::MenuAction;
+    if (action == Action::ToggleWatching) {
+        setViewerMode(!ViewerInput::watching());
+        return;
+    }
+    if (ViewerInput::watching()) {
+        if (action == Action::Quit || action == Action::QuitAndExit) {
+            viewerCommand("disconnect");
+            return;
+        }
+        if (action == Action::ToggleMouseMode || action == Action::ToggleCursorHide ||
+            action == Action::ToggleHostCursor || action == Action::UngrabInput ||
+            action == Action::PasteText || action == Action::TogglePointerRegionLock ||
+            action == Action::ToggleMicrophone || action == Action::ToggleGamepadMouse ||
+            action == Action::ShowHostFiles || action == Action::SelectRemoteUsbDevice) {
+            showStreamingToast(tr("Remote input is disabled in view-only mode."));
+            return;
+        }
+    }
     // Reconnect pumps Qt events while the control stream is being replaced.
     // Avoid sending mouse actions or replacing the reconnect notification.
     if ((m_ConnectionInterrupted || isReconnecting()) &&
@@ -3436,7 +3462,7 @@ void Session::showStreamingToast(const QString& message, int durationMs)
 
 bool Session::isPerfStatsBarEnabled() const
 {
-    return m_PerfStatsBarEnabled.load(std::memory_order_relaxed);
+    return m_PerfStatsBarEnabled.load(std::memory_order_relaxed) || m_ViewerMetrics.load();
 }
 
 void Session::updatePerfStatsBar(const PerfStatsSample& sample)
@@ -3463,7 +3489,7 @@ void Session::updatePerfStatsBar(const PerfStatsSample& sample)
 void Session::applyPerfStatsSample()
 {
     m_PerfSampleQueued.store(false, std::memory_order_release);
-    if (m_PerfStatsBar == nullptr || !m_PerfStatsBarEnabled.load(std::memory_order_relaxed)) {
+    if (!isPerfStatsBarEnabled()) {
         return;
     }
     PerfStatsSample sample;
@@ -3471,7 +3497,24 @@ void Session::applyPerfStatsSample()
         std::lock_guard<std::mutex> locker(m_PerfSampleMutex);
         sample = m_PendingPerfSample;
     }
-    m_PerfStatsBar->pushSample(sample);
+    if (m_ViewerStarted && m_ViewerMetrics.load() && sample.hasVideo) {
+        QJsonObject fields{ { "width", sample.videoWidth },
+                            { "height", sample.videoHeight },
+                            { "codec", sample.codec },
+                            { "received", sample.receivedFps } };
+        if (sample.processingStatsValid)
+            fields["rendered"] = sample.renderedFps;
+        if (sample.networkStatsValid) {
+            fields["loss"] = sample.lossPct;
+            if (sample.rttValid)
+                fields["rtt"] = int(sample.rtt);
+            if (sample.bandwidthValid)
+                fields["mbps"] = sample.bandwidthMbps;
+        }
+        ViewerConsole::instance().setSample(fields);
+    }
+    if (m_PerfStatsBar && m_PerfStatsBarEnabled.load())
+        m_PerfStatsBar->pushSample(sample);
 }
 
 void Session::togglePerfStatsOverlay()
@@ -3503,6 +3546,10 @@ void Session::applyPerfStatsPreferences()
     config.order = PerfStatsCatalog::resolveOrder(m_Preferences->perfStatsOrder);
     config.hidden = PerfStatsCatalog::resolveHidden(m_Preferences->perfStatsHidden);
     config.overrides = PerfStatsCatalog::parseOverrides(m_Preferences->perfStatsNames);
+    const auto& viewer = ViewerConsole::instance();
+    config.fontPixels = viewer.fontPixels();
+    config.fieldGap = viewer.gapPixels();
+    config.transparency = viewer.transparency();
 
     m_PerfStatsBarEnabled.store(config.enabled, std::memory_order_relaxed);
     // Keep the legacy text overlay enabled as a fallback for decoders that do
@@ -4321,6 +4368,11 @@ public:
 bool Session::tryReconnect()
 {
     ReconnectBudget budget(60000);
+    ViewerConsole::instance().detach();
+    m_ViewerKeys.release();
+    ++m_ViewerQuery;
+    if (m_ViewerDetection == "checking")
+        m_ViewerDetection = "fallback";
     // Drop any forwarded USB device so the reconnect starts from a clean state.
     teardownUsbTunnel();
 
@@ -4502,6 +4554,10 @@ bool Session::tryReconnect()
         // torn down, so don't toggle it off on reconnect.
         m_PendingMicToggle = false;
 
+        ViewerConsole::instance().attach(m_Computer->name);
+        if (ViewerInput::watching())
+            m_ViewerKeys.acquire();
+        publishViewerState();
         showStreamingToast(tr("Reconnected"), 1500);
         return true;
     }
@@ -4755,8 +4811,9 @@ bool Session::startConnectionAsync(const ReconnectBudget* budget)
         m_LastClientSdrWhiteNits = sdrWhiteBrightness;
         http.startApp(resumingSession ? "resume" : "launch", !hostConnectionInfo.useTrueUid,
                       m_App.id, &m_StreamConfig, enableGameOptimizations,
-                      m_Preferences->playAudioOnHost, m_InputHandler->getAttachedGamepadMask(),
-                      !m_Preferences->multiController, rtspSessionUrl,
+                      m_Preferences->playAudioOnHost,
+                      ViewerInput::watching() ? 0 : m_InputHandler->getAttachedGamepadMask(),
+                      !ViewerInput::watching() && !m_Preferences->multiController, rtspSessionUrl,
                       m_Preferences->screenCombinationMode, m_LaunchUseVdd, m_LaunchDisplayName,
                       remoteStreamConfig, hostConnectionInfo.physicalDisplayMode);
 
@@ -4876,7 +4933,7 @@ bool Session::startConnectionAsync(const ReconnectBudget* budget)
     startSunshineAbr(budget);
     startFileMappingUxProbe();
     startFileMappingSmokeProbe();
-    if (m_Preferences->enableMicrophone) {
+    if (!ViewerInput::watching() && m_Preferences->enableMicrophone) {
         // Use the deferred mic toggle mechanism instead of QueuedConnection to avoid
         // heap corruption when creating QAudioSource within nested event loops (processEvents).
         m_PendingMicToggle = true;
@@ -4921,12 +4978,16 @@ void Session::start()
 
     // We're now active
     s_ActiveSession = this;
+    {
+        QReadLocker hostLock(&m_Computer->lock);
+        ViewerInput::begin(ViewerConsole::instance().watchFor(m_Computer->uuid));
+    }
 
 #ifndef STEAM_LINK
     // Construct the clipboard sync helper process before the control receive
     // thread can possibly invoke clClipboardData(). Host frames are queued by
     // ClipboardHelperClient and flushed from the SDL loop.
-    if (m_ClipboardHelper == nullptr) {
+    if (!ViewerInput::watching() && m_ClipboardHelper == nullptr) {
         m_ClipboardHelper = new ClipboardHelperClient(m_Computer, this);
         m_ClipboardHelper->start();
     }
@@ -5300,7 +5361,9 @@ void Session::exec()
 #ifdef Q_OS_DARWIN
     const QString windowTitle = m_Computer->name;
 #else
-    const QString windowTitle = m_Computer->name + " - Moonlight";
+    // The legacy companion attaches to every title ending in " - Moonlight".
+    // Use an independent title even when both clients are running.
+    const QString windowTitle = m_Computer->name + " - Moonlight Viewer+";
 #endif
     const std::string windowName = windowTitle.toStdString();
 
@@ -5584,6 +5647,7 @@ void Session::exec()
     // The first renderer determines whether the video is stretched. Place the
     // button once input and rendering agree on the visible video region.
 
+    startViewer();
     // Switch to async logging mode when we enter the SDL loop
     StreamUtils::enterAsyncLoggingMode();
 
@@ -5646,7 +5710,7 @@ void Session::exec()
     };
 
     auto processClipboardHelperMessages = [this]() {
-        if (m_ClipboardHelper != nullptr) {
+        if (m_ClipboardHelper != nullptr && !ViewerInput::watching()) {
             m_ClipboardHelper->processPendingMessages();
         }
     };
@@ -5722,6 +5786,7 @@ void Session::exec()
     QSet<SDL_Keycode> menuKeysDown;
     SDL_Event event;
     for (;;) {
+        pollViewer();
         hideGuiWindowWhenSettled(false);
         processSunshineAbrFeedback();
 #ifdef Q_OS_WIN32
@@ -5747,6 +5812,9 @@ void Session::exec()
         // issues that could cause indefinite timeouts, delayed joystick detection,
         // and other problems.
         int waitTimeoutMs = (m_ClipboardHelper != nullptr && m_ClipboardHelper->isRunning()) ? 100 : 1000;
+        if (ViewerConsole::instance().enabled() || m_ViewerDetection == "checking" ||
+            ViewerInput::watching())
+            waitTimeoutMs = qMin(waitTimeoutMs, 40);
         if (qtUiNeedsEventProcessing()) {
             waitTimeoutMs = qMin(waitTimeoutMs, static_cast<int>(QT_UI_EVENT_PUMP_INTERVAL_MS));
         }
@@ -5800,12 +5868,14 @@ void Session::exec()
         const bool filterLocalMouseForStylusReplay = m_StylusReplayTest &&
                 m_StylusReplayTest->shouldFilterLocalMouseInput();
 #endif
+        if (handleViewerEvent(event))
+            continue;
         switch (event.type) {
         case SDL_QUIT:
             // If the connection was interrupted by a transient network problem
             // (rather than a user-initiated quit), try to silently reconnect
             // before tearing the session down.
-            if (m_ConnectionInterrupted && !m_ShouldExit) {
+            if (m_ConnectionInterrupted && !m_ShouldExit && !m_ViewerDisconnect) {
 #ifdef MOONLIGHT_ENABLE_FUNCTION_TESTS
                 // A replay timeline belongs to one protocol connection. Do not
                 // resume overdue samples against a newly established session.
@@ -5830,6 +5900,10 @@ void Session::exec()
         case SDL_WINDOWEVENT:
             // Early handling of some events
             switch (event.window.event) {
+            case SDL_WINDOWEVENT_CLOSE:
+                if (m_ViewerDisconnect && event.window.windowID == SDL_GetWindowID(m_Window))
+                    goto DispatchDeferredCleanup;
+                break;
             case SDL_WINDOWEVENT_FOCUS_LOST:
                 m_WaylandOverlayShortcutPressed = false;
                 if (m_Preferences->muteOnFocusLoss) {
@@ -5854,6 +5928,7 @@ void Session::exec()
                 break;
             case SDL_WINDOWEVENT_HIDDEN:
             case SDL_WINDOWEVENT_MINIMIZED:
+            case SDL_WINDOWEVENT_MAXIMIZED:
             case SDL_WINDOWEVENT_RESTORED:
             case SDL_WINDOWEVENT_SHOWN:
             case SDL_WINDOWEVENT_MOVED:
@@ -6225,7 +6300,8 @@ void Session::exec()
                 }
             }
 
-            m_InputHandler->handleMouseButtonEvent(&event.button);
+            if (!ViewerInput::watching())
+                m_InputHandler->handleMouseButtonEvent(&event.button);
             break;
         }
         case SDL_MOUSEMOTION:
@@ -6310,7 +6386,8 @@ void Session::exec()
                 }
             }
 
-            m_InputHandler->handleMouseMotionEvent(&event.motion);
+            if (!ViewerInput::watching())
+                m_InputHandler->handleMouseMotionEvent(&event.motion);
             break;
         }
         case SDL_MOUSEWHEEL:
@@ -6379,7 +6456,7 @@ void Session::exec()
 #endif
         case SDL_CONTROLLERDEVICEADDED:
         case SDL_CONTROLLERDEVICEREMOVED:
-            m_InputHandler->handleControllerDeviceEvent(&event.cdevice);
+            m_InputHandler->handleControllerDeviceEvent(&event.cdevice, !ViewerInput::watching());
             updateDualSenseHapticsControllerTarget();
             break;
         case SDL_JOYDEVICEADDED:
@@ -6452,6 +6529,7 @@ void Session::exec()
     }
 
 DispatchDeferredCleanup:
+    stopViewer();
     m_Preferences->savePlaybackVolume(m_PlaybackVolume.load(std::memory_order_relaxed));
     // Switch back to synchronous logging mode
     StreamUtils::exitAsyncLoggingMode();
@@ -6593,6 +6671,8 @@ DispatchDeferredCleanup:
 #ifndef STEAM_LINK
 void Session::startMicrophone()
 {
+    if (ViewerInput::watching())
+        return;
     if (!m_MicStream) {
         m_MicStream = new MicStream(this);
         if (!m_MicStream->start()) {

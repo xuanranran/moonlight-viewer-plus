@@ -39,6 +39,7 @@ FocusScope {
     // 之前用 emoji，各平台字体不同，渲染出来大小、粗细、配色都对不齐。
     readonly property var rawCategories: [
         { key: "basic",    icon: "qrc:/res/fluent/cat-basic.svg",    title: qsTr("Streaming") },
+        { key: "viewer",   icon: "qrc:/res/fluent/cat-input.svg",    title: qsTr("Viewer & Web") },
         { key: "display",  icon: "qrc:/res/fluent/cat-display.svg",  title: qsTr("Display Settings") },
         { key: "audio",    icon: "qrc:/res/fluent/cat-audio.svg",    title: qsTr("Audio Settings") },
         { key: "host",     icon: "qrc:/res/fluent/cat-host.svg",     title: qsTr("Host Settings") },
@@ -123,6 +124,7 @@ FocusScope {
         }
 
         walk(basicPage, "basic")
+        walk(viewerPage, "viewer")
         walk(displayPage, "display")
         walk(legacyPage, "")
         walk(shortcutPage, "shortcuts")
@@ -494,6 +496,13 @@ FocusScope {
                    + ecosystemPage.height + aboutPage.height
                 width: parent.width
                 visible: settingsPage.category === "peripherals"
+                height: visible ? implicitHeight : 0
+            }
+
+            ViewerSettingsPage {
+                id: viewerPage
+                width: parent.width
+                visible: settingsPage.category === "viewer"
                 height: visible ? implicitHeight : 0
             }
 

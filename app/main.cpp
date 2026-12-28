@@ -77,6 +77,7 @@ static QString getStartupApplicationDir(const char* argv0)
 }
 
 #include "buildversion.h"
+#include "viewer/viewerconsole.h"
 #include "cli/listapps.h"
 #include "cli/quitstream.h"
 #include "cli/startstream.h"
@@ -788,11 +789,15 @@ int main(int argc, char *argv[])
     // Set these here to allow us to use the default QSettings constructor.
     // These also ensure that our cache directory is named correctly. As such,
     // it is critical that these be called before Path::initialize().
-    QCoreApplication::setOrganizationName("Moonlight Game Streaming Project");
+    QCoreApplication::setOrganizationName("Moonlight Viewer Plus");
     QCoreApplication::setOrganizationDomain("moonlight-stream.com");
-    QCoreApplication::setApplicationName("Moonlight");
+    QCoreApplication::setApplicationName("MoonlightViewerPlus");
 
     if (QFile(QDir(startupApplicationDir).filePath("portable.dat")).exists()) {
+        if (!qEnvironmentVariableIsSet("MOONLIGHT_DEVICE_LOCAL_SETTINGS_DIR")) {
+            qputenv("MOONLIGHT_DEVICE_LOCAL_SETTINGS_DIR",
+                    QDir(startupApplicationDir).filePath("device-local").toLocal8Bit());
+        }
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, startupApplicationDir);
         QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, startupApplicationDir);
@@ -1153,7 +1158,7 @@ int main(int argc, char *argv[])
 #endif
 
     QuitAwareApplication app(argc, argv);
-    QGuiApplication::setApplicationDisplayName(QStringLiteral("Moonlight V+ for PC"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Moonlight Viewer+"));
 
     // Declare this before the QML engine so SDL's video and EGL references
     // outlive Qt Quick, but are released before QGuiApplication. Initialization
@@ -1354,6 +1359,8 @@ int main(int argc, char *argv[])
     qputenv("SDL_VIDEO_X11_WMCLASS", "com.moonlight_stream.Moonlight");
 
     // Register our C++ types for QML
+    qmlRegisterSingletonInstance("ViewerConsole", 1, 0, "ViewerConsole",
+                                 &ViewerConsole::instance());
     qmlRegisterType<ComputerModel>("ComputerModel", 1, 0, "ComputerModel");
     qmlRegisterType<AppModel>("AppModel", 1, 0, "AppModel");
     qmlRegisterUncreatableType<Session>("Session", 1, 0, "Session", "Session cannot be created from QML");

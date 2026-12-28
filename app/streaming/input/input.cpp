@@ -1,4 +1,5 @@
 #include <Limelight.h>
+#include "viewerinput.h"
 #include "SDL_compat.h"
 #include "streaming/session.h"
 #include "streaming/streamutils.h"
@@ -854,8 +855,45 @@ bool SdlInputHandler::isSystemKeyCaptureActive()
     return true;
 }
 
-void SdlInputHandler::setCaptureActive(bool active)
+void SdlInputHandler::prepareForViewing()
 {
+    // Complete held input while the previous mode can still send releases.
+    // Timer-backed touch and controller paths must not resume after unlocking.
+    for (auto timer :
+         { &m_LongPressTimer, &m_LeftButtonReleaseTimer, &m_RightButtonReleaseTimer }) {
+        if (*timer) {
+            SDL_RemoveTimer(*timer);
+            *timer = 0;
+        }
+    }
+    for (auto& pad : m_GamepadState) {
+        if (pad.mouseEmulationTimer) {
+            SDL_RemoveTimer(pad.mouseEmulationTimer);
+            pad.mouseEmulationTimer = 0;
+            releaseMouseEmulationButtons(&pad);
+            Session::get()->notifyMouseEmulationMode(false);
+        }
+        pad.buttons = pad.lt = pad.rt = 0;
+        pad.lsX = pad.lsY = pad.rsX = pad.rsY = 0;
+        pad.lastStartDownTime = 0;
+        pad.quitComboLatched = pad.statsComboLatched = pad.emulatedClickpadButtonDown = false;
+    }
+    SDL_zero(m_LastTouchDownEvent);
+    SDL_zero(m_LastTouchUpEvent);
+    stopAllRumble();
+    setCaptureActive(false);
+    // The connection ledger also contains keys released long ago. Replaying
+    // all those key-ups can trigger actions in a game on the host.
+    raiseAllKeys();
+    m_ForwardedKeys.intersect(m_KeysDown);
+    SDL_CaptureMouse(SDL_FALSE);
+    SDL_ShowCursor(SDL_ENABLE);
+}
+
+void SdlInputHandler::setCaptureActive(bool active, bool syncPointer)
+{
+    if (active && ViewerInput::watching())
+        return;
     if (active) {
         // If we're in relative mode, try to activate SDL's relative mouse mode
         if (isAbsoluteMouseMode() || SDL_SetRelativeMouseMode(SDL_TRUE) < 0) {
@@ -866,7 +904,7 @@ void SdlInputHandler::setCaptureActive(bool active)
         }
 
         // Synchronize the client and host cursor when activating absolute capture
-        if (isAbsoluteMouseMode()) {
+        if (syncPointer && isAbsoluteMouseMode()) {
             int mouseX, mouseY;
             int windowX, windowY;
 

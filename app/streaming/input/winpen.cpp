@@ -1,4 +1,5 @@
 #include "input.h"
+#include "viewerinput.h"
 
 #ifdef HAVE_WINDOWS_PEN_INPUT
 
@@ -301,6 +302,8 @@ void SdlInputHandler::shutdownWindowsPenInput(bool suppressPointer)
 
 bool SdlInputHandler::handleWindowsPenPointerMessage(unsigned int message, Uint64 wParamValue)
 {
+    if (ViewerInput::watching())
+        return false;
     if (!m_Window || !m_WindowsPenWindow ||
             !(LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS)) {
         return false;

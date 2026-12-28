@@ -82,6 +82,14 @@ Session* AppModel::createSessionForApp(int appIndex, const QString& displayId)
     return new Session(m_Computer, app);
 }
 
+QString AppModel::viewerHostId() const
+{
+    if (!m_Computer)
+        return {};
+    QReadLocker lock(&m_Computer->lock);
+    return m_Computer->uuid;
+}
+
 int AppModel::getPhysicalDisplayMode() const
 {
     if (!m_Computer) {

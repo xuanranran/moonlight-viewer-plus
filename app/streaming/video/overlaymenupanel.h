@@ -79,6 +79,7 @@ public:
 #ifdef MOONLIGHT_ENABLE_FUNCTION_TESTS
         OpenStylusReplayPanel,
 #endif
+        ToggleWatching,
         MenuActionMax
     };
 
@@ -174,6 +175,7 @@ public:
 
     // Update dynamic state before showing the menu
     void updateMicrophoneState(bool enabled);
+    void updateViewing(bool watch);
     void updateBitrateState(int bitrateKbps);
     void setPlaybackVolume(int percent);
     void setSystemVolume(int percent);
@@ -331,6 +333,7 @@ private:
     QString m_QuitComboGlyphs;
     FileMappingState m_FileMappingState;
     QString m_FileMappingDetail;
+    bool m_Watching = false;
     bool m_RemoteUsbAvailable;
     bool m_RemoteUsbNeedsActivation = false;
     RemoteUsbState m_RemoteUsbState;

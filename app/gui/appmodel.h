@@ -33,6 +33,7 @@ public:
     Q_INVOKABLE QVariantList getDisplayList();
 
     Q_INVOKABLE int getPhysicalDisplayMode() const;
+    Q_INVOKABLE QString viewerHostId() const;
 
     Q_INVOKABLE int getDirectLaunchAppIndex();
 

@@ -361,7 +361,7 @@ void StreamingPreferences::reload()
     videoEnhancement = settings.value(SER_VIDEOENHANCEMENT, false).toBool();
     enableMicrophone = settings.value(SER_MICROPHONE, false).toBool();
     overlayMenuPosition = loadOverlayMenuPlacement(settings);
-    autoUpdateCheck = settings.value(SER_AUTOUPDATECHECK, true).toBool();
+    autoUpdateCheck = settings.value(SER_AUTOUPDATECHECK, false).toBool();
     usbForwardingEnabled = settings.value(SER_USBFORWARDING, false).toBool();
     m_UsbForwardingBoundDevices = settings.value(SER_USBFORWARDINGBOUND, QStringList()).toStringList();
     // macOS-only in the UI; the flag only gates the macOS host->client file
@@ -386,8 +386,16 @@ void StreamingPreferences::reload()
     perfStatsLanguage = settings.value(SER_PERFSTATS_LANGUAGE, "auto").toString();
     perfStatsAnchor = settings.value(SER_PERFSTATS_ANCHOR, "tc").toString();
     perfStatsLayout = settings.value(SER_PERFSTATS_LAYOUT, "horizontal").toString();
-    perfStatsOrder = settings.value(SER_PERFSTATS_ORDER, "").toString();
-    perfStatsHidden = settings.value(SER_PERFSTATS_HIDDEN, "").toString();
+    perfStatsOrder =
+        settings
+            .value(
+                SER_PERFSTATS_ORDER,
+                R"(["spec","codec","enhance","renderFps","rx","decodeFps","rtt","loss","bitrate","renderMs","decodeMs","hostMs"])")
+            .toString();
+    perfStatsHidden = settings
+                          .value(SER_PERFSTATS_HIDDEN,
+                                 R"(["renderMs","decodeMs","hostMs","decodeFps","enhance"])")
+                          .toString();
     perfStatsNames = settings.value(SER_PERFSTATS_NAMES, "").toString();
     packetSize = settings.value(SER_PACKETSIZE, 0).toInt();
     swapMouseButtons = settings.value(SER_SWAPMOUSEBUTTONS, false).toBool();

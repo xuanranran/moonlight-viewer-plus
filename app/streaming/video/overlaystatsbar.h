@@ -14,6 +14,9 @@
 // anchor 是六处固定位置，layout 是水平/垂直排列。
 struct PerfStatsBarConfig
 {
+    int fontPixels = 18;
+    int fieldGap = 10;
+    int transparency = 60;
     bool enabled = false;
     bool compact = false;
     QString language = QStringLiteral("en");
@@ -24,10 +27,7 @@ struct PerfStatsBarConfig
     QJsonObject overrides;
 };
 
-// 性能统计条：V+ 品牌标识 + 用户自定义的字段序列。视觉沿用串流里的文字覆盖层
-// （OverlayManager 的 OverlayDebug）：ModeSeven 字体、{18} 为主、薄荷绿文字、
-// 40% 黑底、4px 内边距，没有描边和投影。名字、数值、单位都是 18，Mbps 是 16。
-// 水平布局固定一行，放不下只裁右侧，不换行；垂直布局一个字段一行。
+// Native statistics, sized from the current viewer preferences.
 class OverlayStatsBar : public OverlayRasterWindow
 {
     Q_OBJECT
@@ -72,6 +72,7 @@ private:
         QFont font;
         QString text;
         int gap = 0;
+        int reserve = 0;
     };
 
     QList<Field> buildFields() const;

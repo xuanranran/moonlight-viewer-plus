@@ -468,7 +468,7 @@ void ClipboardHelperClient::processProtocolLine(const QByteArray& line)
     }
 
     if (message.type == ClipboardIpc::MessageType::LocalFrame) {
-        if (!m_HelperReady) {
+        if (!m_HelperReady || !m_Enabled || m_StopRequested) {
             return;
         }
         int rc = LiSendClipboardData(message.frame.constData(), message.frame.size());

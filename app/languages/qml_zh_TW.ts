@@ -508,6 +508,10 @@
             <source>Are you sure you want to quit %1? Any unsaved progress will be lost.</source>
             <translation>你確定要結束 %1 嗎? 所有未儲存的進度將會遺失。</translation>
         </message>
+        <message>
+            <source>Start in view-only mode on this PC</source>
+            <translation>這台主機預設僅觀看</translation>
+        </message>
     </context>
     <context>
         <name>BackgroundSourceDialog</name>
@@ -3013,6 +3017,14 @@
             <source>Mouse</source>
             <translation>滑鼠</translation>
         </message>
+        <message>
+            <source>Resume control</source>
+            <translation>恢復控制</translation>
+        </message>
+        <message>
+            <source>View only</source>
+            <translation>僅觀看</translation>
+        </message>
     </context>
     <context>
         <name>PcView</name>
@@ -4477,6 +4489,38 @@
             <source>Streaming over the remote direct connection.</source>
             <translation>正在透過異地直連串流。</translation>
         </message>
+        <message>
+            <source>Remote input is disabled in view-only mode.</source>
+            <translation>僅觀看時已停用遠端輸入</translation>
+        </message>
+        <message>
+            <source>View only · F8 to resume control</source>
+            <translation>僅觀看 · F8 恢復控制</translation>
+        </message>
+        <message>
+            <source>View only · Some shortcuts are in use. Use the overlay menu.</source>
+            <translation>僅觀看 · 部分快速鍵已被佔用，請使用浮動選單</translation>
+        </message>
+        <message>
+            <source>Remote displays · %1</source>
+            <translation>遠端顯示器 · %1 台</translation>
+        </message>
+        <message>
+            <source>The host did not return a display list.</source>
+            <translation>主機未傳回顯示器清單</translation>
+        </message>
+        <message>
+            <source>Control resumed · View-only shortcuts released</source>
+            <translation>已恢復控制 · 已釋放快速鍵</translation>
+        </message>
+        <message>
+            <source>Remote displays · Manually set to %1</source>
+            <translation>遠端顯示器 · 手動設定為 %1 台</translation>
+        </message>
+        <message>
+            <source>Checking remote displays…</source>
+            <translation>正在讀取遠端顯示器…</translation>
+        </message>
     </context>
     <context>
         <name>SettingsView</name>
@@ -4582,6 +4626,10 @@
             <location filename="../gui/SettingsView.qml" line="43"></location>
             <source>Advanced Settings</source>
             <translation>進階設定</translation>
+        </message>
+        <message>
+            <source>Viewer &amp; Web</source>
+            <translation>觀看與遙控</translation>
         </message>
     </context>
     <context>
@@ -5752,6 +5800,135 @@
             <message>
             <source>Failed to start the preview.</source>
             <translation>預覽啟動失敗。</translation>
+        </message>
+    </context>
+    <context>
+        <name>ViewerSettingsPage</name>
+        <message>
+            <source>Not paired</source>
+            <translation>尚未配對</translation>
+        </message>
+        <message>
+            <source>Paused</source>
+            <translation>已暫停</translation>
+        </message>
+        <message>
+            <source>Pairing…</source>
+            <translation>正在配對…</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>正在連線…</translation>
+        </message>
+        <message>
+            <source>Connected</source>
+            <translation>已連線</translation>
+        </message>
+        <message>
+            <source>Offline. Reconnecting…</source>
+            <translation>已離線，正在重新連線…</translation>
+        </message>
+        <message>
+            <source>Device credentials expired. Pair again.</source>
+            <translation>裝置憑證已失效，請重新配對</translation>
+        </message>
+        <message>
+            <source>Check the address and the 12-character pairing code.</source>
+            <translation>請檢查位址和 12 位配對碼</translation>
+        </message>
+        <message>
+            <source>Pairing failed. Check the address or get a new code.</source>
+            <translation>配對失敗，請確認位址或產生新的配對碼</translation>
+        </message>
+        <message>
+            <source>View-only mode</source>
+            <translation>僅觀看模式</translation>
+        </message>
+        <message>
+            <source>Watch video and listen to audio. Changing modes sends no shortcuts to the game.</source>
+            <translation>只接收畫面和聲音。切換模式時不會傳送快速鍵給遊戲。</translation>
+        </message>
+        <message>
+            <source>Start new streams in view-only mode</source>
+            <translation>新串流預設僅觀看</translation>
+        </message>
+        <message>
+            <source>Pause mouse, keyboard, gamepad, touch, clipboard, microphone and USB forwarding. Right-click an app to set a preference for that PC.</source>
+            <translation>暫停轉送鍵盤、滑鼠、遊戲控制器、觸控、剪貼簿、麥克風和 USB 輸入。在應用程式上按右鍵，可為主機個別設定。</translation>
+        </message>
+        <message>
+            <source>Hide the local pointer</source>
+            <translation>隱藏本機滑鼠游標</translation>
+        </message>
+        <message>
+            <source>Hide the pointer when idle over the stream. Move it to show it again. Set to 0 to keep it visible.</source>
+            <translation>游標在畫面內靜止後會隱藏，移動即可恢復。設為 0 秒會保持顯示。</translation>
+        </message>
+        <message>
+            <source>seconds</source>
+            <translation>秒</translation>
+        </message>
+        <message>
+            <source>View-only shortcuts</source>
+            <translation>觀看時的本機快速鍵</translation>
+        </message>
+        <message>
+            <source>F6 Disconnect    F7 Displays    F8 Resume control    F9 Pin    F10 Stats    F11 Fullscreen
+Resuming control releases these keys. Use the overlay menu or web console to return to view-only mode.</source>
+            <translation>F6 中斷連線　F7 顯示器資訊　F8 恢復控制　F9 置頂　F10 統計　F11 全螢幕
+恢復控制後會釋放 F 鍵。使用浮動選單或網頁即可回到僅觀看模式。</translation>
+        </message>
+        <message>
+            <source>LAN remote control</source>
+            <translation>區域網路遙控台</translation>
+        </message>
+        <message>
+            <source>Get a single-use code in Devices → Add a computer on the web console. Use HTTP only on a trusted network.</source>
+            <translation>在網頁的「裝置管理 → 加入新電腦」產生一次性配對碼。請僅在可信任的網路上使用 HTTP。</translation>
+        </message>
+        <message>
+            <source>Console address</source>
+            <translation>控制台位址</translation>
+        </message>
+        <message>
+            <source>Enter the LAN IP address and port. The default port is 18796.</source>
+            <translation>輸入區域網路 IP 位址和連接埠。預設連接埠為 18796。</translation>
+        </message>
+        <message>
+            <source>Single-use pairing code</source>
+            <translation>一次性配對碼</translation>
+        </message>
+        <message>
+            <source>After pairing, select Discover devices in the web console and add this PC.</source>
+            <translation>配對後，請在網頁點選「探索裝置」，加入本機。</translation>
+        </message>
+        <message>
+            <source>Pairing</source>
+            <translation>配對中</translation>
+        </message>
+        <message>
+            <source>Pair</source>
+            <translation>配對</translation>
+        </message>
+        <message>
+            <source>Allow web control</source>
+            <translation>允許網頁控制</translation>
+        </message>
+        <message>
+            <source>Turning this off keeps the pairing. You can still stream independently.</source>
+            <translation>關閉後會保留配對，電腦仍可獨立串流。</translation>
+        </message>
+        <message>
+            <source>Discovery port UDP %1</source>
+            <translation>探索連接埠 UDP %1</translation>
+        </message>
+        <message>
+            <source>This client initiates the connection to the web console.</source>
+            <translation>本機用戶端會主動連線至網頁控制台。</translation>
+        </message>
+        <message>
+            <source>Unpair</source>
+            <translation>取消配對</translation>
         </message>
     </context>
 </TS>

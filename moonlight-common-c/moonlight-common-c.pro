@@ -10,7 +10,8 @@ TARGET = moonlight-common-c
 TEMPLATE = lib
 
 # Build a static library
-CONFIG += staticlib
+CONFIG += staticlib c++17
+HEADERS += $$PWD/viewerinput.h
 
 # Include global qmake defs
 include(../globaldefs.pri)
@@ -64,7 +65,8 @@ SOURCES += \
     $$COMMON_C_DIR/src/EndpointRefresh.c \
     $$COMMON_C_DIR/src/EndpointRefreshProtocol.c \
     $$COMMON_C_DIR/src/FakeCallbacks.c \
-    $$COMMON_C_DIR/src/InputStream.c \
+    $$PWD/viewerinputbackend.c \
+    $$PWD/viewerinput.cpp \
     $$COMMON_C_DIR/src/MicrophoneStream.c \
     $$COMMON_C_DIR/src/LinkedBlockingQueue.c \
     $$COMMON_C_DIR/src/MatDepacketizer.c \

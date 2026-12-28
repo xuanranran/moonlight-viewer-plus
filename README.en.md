@@ -1,6 +1,10 @@
-# Moonlight V+ for PC
+# Moonlight Viewer+
 
 [中文](README.md)
+
+This development branch adds view-only streaming and an optional web console to Moonlight V+ 6.6.2. See the [Viewer+ guide](docs/viewer.md) for portable Windows builds, shortcuts and pairing. The upstream releases described below do not include these additions.
+
+## Moonlight V+ for PC
 
 [![Build](https://img.shields.io/github/actions/workflow/status/qiin2333/moonlight-qt/build.yml?branch=master)](https://github.com/qiin2333/moonlight-qt/actions/workflows/build.yml?query=branch%3Amaster)
 [![Downloads](https://img.shields.io/github/downloads/qiin2333/moonlight-qt/total)](https://github.com/qiin2333/moonlight-qt/releases)

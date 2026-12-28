@@ -106,11 +106,9 @@ AutoUpdateChecker::AutoUpdateChecker(QObject* parent) : QObject(parent)
 
 bool AutoUpdateChecker::supportsUpdateCheck() const
 {
-#if defined(Q_OS_WIN32) || defined(Q_OS_DARWIN) || defined(STEAM_LINK) || defined(APP_IMAGE)
-    return true;
-#else
+    // Upstream packages do not include the viewer input gate. Never replace
+    // the viewer build with an upstream binary during an in-app update.
     return false;
-#endif
 }
 
 QString AutoUpdateChecker::releasePageUrl() const
