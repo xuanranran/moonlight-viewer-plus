@@ -580,6 +580,13 @@ void ViewerConsole::sendOffer(const QHostAddress& address, quint16 port, const Q
 void ViewerConsole::advertise()
 {
     sendOffer(QHostAddress::LocalHost, 18797);
+    // An optional, locally provisioned LAN address also works across routers
+    // where broadcasts cannot reach the console. It confers no pairing rights.
+    const QSettings settings;
+    const QHostAddress console(settings.value("viewer/discoveryHost").toString());
+    const int port = settings.value("viewer/discoveryPort", 18797).toInt();
+    if (lanEndpoint(console) && !console.isLoopback() && port >= 1024 && port <= 65535)
+        sendOffer(console, static_cast<quint16>(port));
     QSet<QHostAddress> broadcasts;
     for (const auto& net : QNetworkInterface::allInterfaces()) {
         if (!net.flags().testFlag(QNetworkInterface::IsUp) ||
