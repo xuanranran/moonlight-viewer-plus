@@ -44,6 +44,7 @@ public:
     // SDL 主循环查询：已请求但尚未真正绘制的重绘。为 true 时循环要继续泵 Qt 事件，
     // 否则 update() 排队的重绘要等下一个 SDL 事件才会被处理。
     bool needsEventProcessing() const { return m_RepaintPending; }
+    bool displayingStats() const { return m_Displayed && m_HasSample; }
 
     // 主线程调用。
     void setConfig(const PerfStatsBarConfig& config);
@@ -96,6 +97,8 @@ private:
 #ifdef Q_OS_WIN32
     WinStatsSurface m_Surface;
 #endif
+    QPoint m_AnchorOffset;
+    QPoint m_NativeAnchor;
     QFont m_ValueFont;
     QFont m_BoldFont;   // 延迟、码率、耗时：旧版的 **粗体**
     QFont m_MediumFont; // Mbps：旧版的 {16}

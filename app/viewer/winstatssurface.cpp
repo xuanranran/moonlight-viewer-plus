@@ -101,7 +101,7 @@ struct WinStatsSurface::Surface
             WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_TOPMOST;
         if (hdr)
             flags |= WS_EX_NOREDIRECTIONBITMAP;
-        hwnd = CreateWindowExW(flags, L"STATIC", L"Moonlight Viewer+ Stats", WS_POPUP | WS_DISABLED,
+        hwnd = CreateWindowExW(flags, L"STATIC", L"Moonlight V+ Stats", WS_POPUP | WS_DISABLED,
                                0, 0, size.width(), size.height(), nullptr, nullptr,
                                GetModuleHandleW(nullptr), nullptr);
         return hwnd != nullptr;
@@ -224,6 +224,18 @@ void WinStatsSurface::hide()
         ShowWindow(m_Surface->hwnd, SW_HIDE);
 }
 
+bool WinStatsSurface::moveTo(QPoint origin)
+{
+    if (!m_Surface || !m_Surface->hwnd || !IsWindowVisible(m_Surface->hwnd))
+        return false;
+    const POINT middle{ origin.x() + m_Surface->size.width() / 2,
+                        origin.y() + m_Surface->size.height() / 2 };
+    if (MonitorFromPoint(middle, MONITOR_DEFAULTTONEAREST) != m_Surface->display)
+        return false;
+    return SetWindowPos(m_Surface->hwnd, nullptr, origin.x(), origin.y(), 0, 0,
+                        SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE) != FALSE;
+}
+
 bool WinStatsSurface::present(const QImage& image, QPoint origin, bool hdr)
 {
     if (image.isNull() || image.format() != QImage::Format_ARGB32_Premultiplied ||
@@ -238,7 +250,7 @@ bool WinStatsSurface::present(const QImage& image, QPoint origin, bool hdr)
     for (;;) {
         // Keep a working SDR window visible when probing HDR on an SDR monitor.
         const bool create = !m_Surface || m_Surface->size != image.size() ||
-                            m_Surface->hdr != useHdr || (useHdr && m_Surface->display != monitor);
+                            m_Surface->hdr != useHdr || m_Surface->display != monitor;
         if (create) {
             auto next = std::make_unique<Surface>();
             next->size = image.size();

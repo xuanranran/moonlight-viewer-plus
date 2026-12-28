@@ -3563,6 +3563,27 @@ void Session::applyPerfStatsPreferences()
     updatePerfStatsBarGeometry();
 }
 
+#ifdef Q_OS_WIN32
+// The Windows modal move loop can keep SDL_PollEvent from returning until
+// the drag ends. Follow each move before SDL coalesces queued window events.
+int SDLCALL Session::watchStatsBarMove(void* userdata, SDL_Event* event)
+{
+    if (event->type != SDL_WINDOWEVENT || event->window.event != SDL_WINDOWEVENT_MOVED) {
+        return 1;
+    }
+
+    auto* session = static_cast<Session*>(userdata);
+    // SDL event watches can also run on the thread pushing a synthetic event.
+    if (QThread::currentThread() == session->thread() &&
+        event->window.windowID == SDL_GetWindowID(session->m_Window) &&
+        session->m_PerfStatsBar && session->m_PerfStatsBar->displayingStats() &&
+        !session->isStreamingWindowMinimized()) {
+        session->updatePerfStatsBarGeometry();
+    }
+    return 1;
+}
+#endif
+
 void Session::updatePerfStatsBarGeometry()
 {
     if (m_PerfStatsBar == nullptr) {
@@ -5571,6 +5592,9 @@ void Session::exec()
     m_PerfStatsBarHasSample = false;
     if (supportsSeparateStatsWindow) {
         m_PerfStatsBar = new OverlayStatsBar(m_WaylandStreamWindow, overlayWindowMode);
+#ifdef Q_OS_WIN32
+        SDL_AddEventWatch(watchStatsBarMove, this);
+#endif
         // 统计条一旦拿到结构化采样，旧文字覆盖层就不再显示，避免两条叠在一起
         connect(m_PerfStatsBar, &OverlayStatsBar::sampleReceived, this, [this]() {
             m_PerfStatsBarHasSample = true;
@@ -6593,6 +6617,9 @@ DispatchDeferredCleanup:
     }
     // Destroy the Qt performance stats bar
     if (m_PerfStatsBar) {
+#ifdef Q_OS_WIN32
+        SDL_DelEventWatch(watchStatsBarMove, this);
+#endif
         m_PerfStatsBarEnabled.store(false, std::memory_order_relaxed);
         m_PerfStatsBar->setDisplayed(false);
         delete m_PerfStatsBar;

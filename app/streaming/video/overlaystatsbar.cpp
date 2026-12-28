@@ -116,7 +116,32 @@ void OverlayStatsBar::updateGeometry(int parentX, int parentY, int parentW, int 
     if (m_ParentX == parentX && m_ParentY == parentY && m_ParentW == parentW &&
         m_ParentH == parentH && m_NativeBounds == nativeBounds)
         return;
+#ifdef Q_OS_WIN32
+    // The layered SDR/scRGB surface is independent of the Qt fallback window.
+    // Move it in native client pixels without rebuilding glyphs on every WM_MOVE.
+    if (displayingStats() && nativeBounds.isValid() &&
+        nativeBounds.size() == m_NativeBounds.size() &&
+        m_Surface.moveTo(nativeBounds.topLeft() + m_NativeAnchor)) {
+        m_ParentX = parentX;
+        m_ParentY = parentY;
+        m_ParentW = parentW;
+        m_ParentH = parentH;
+        m_NativeBounds = nativeBounds;
+        return;
+    }
+#endif
     m_NativeBounds = nativeBounds;
+    // A pure translation preserves the anchor and all text metrics.
+    if (isVisible() && parentW == m_ParentW && parentH == m_ParentH) {
+        m_ParentX = parentX;
+        m_ParentY = parentY;
+        const QPoint target = QPoint(parentX, parentY) + m_AnchorOffset;
+        if (position() != target) {
+            setPosition(target);
+        }
+        return;
+    }
+
     m_ParentX = parentX;
     m_ParentY = parentY;
     m_ParentW = parentW;
@@ -359,6 +384,7 @@ void OverlayStatsBar::relayout()
             if (anchor.startsWith(QLatin1Char('b')))
                 pos.ry() += pixels.height() - m_Strip.height();
             if (m_Surface.present(m_Strip, pos, m_PaintSample.hdrVideo)) {
+                m_NativeAnchor = pos - pixels.topLeft();
                 // A native surface and the QRasterWindow must never overlap.
                 if (isVisible())
                     hide();
@@ -424,6 +450,7 @@ void OverlayStatsBar::relayout()
     y = qBound(m_ParentY + marginY, y, m_ParentY + m_ParentH - marginY - winH);
 
     m_Lines = lines;
+    m_AnchorOffset = QPoint(x - m_ParentX, y - m_ParentY);
     setGeometry(QRect(x, y, winW, winH));
     requestRepaint();
     if (!isVisible()) {

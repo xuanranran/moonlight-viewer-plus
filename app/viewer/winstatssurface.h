@@ -12,6 +12,7 @@ public:
     WinStatsSurface();
     ~WinStatsSurface();
     bool present(const QImage& image, QPoint origin, bool hdr);
+    bool moveTo(QPoint origin);
     void hide();
 
 private:
