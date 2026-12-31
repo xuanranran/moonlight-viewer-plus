@@ -62,8 +62,8 @@ Column {
             fill: Theme.surface
             accentBarWidth: Theme.accentBar
         }
-        width: Math.min(900, Overlay.overlay.width - 2 * Theme.spaceLg)
-        height: Math.min(implicitHeight, Overlay.overlay.height - 2 * Theme.spaceLg)
+        width: parent ? Math.max(0, Math.min(900, parent.width - 2 * Theme.spaceLg)) : 0
+        height: parent ? Math.max(0, Math.min(implicitHeight, parent.height - 2 * Theme.spaceLg)) : 0
         closePolicy: Popup.CloseOnEscape
 
         onOpened: {
