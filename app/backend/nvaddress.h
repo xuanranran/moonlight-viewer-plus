@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QHostAddress>
+#include <QVector>
+
+class QSettings;
 
 #define DEFAULT_HTTP_PORT 47989
 #define DEFAULT_HTTPS_PORT 47984
@@ -21,6 +24,8 @@ public:
 
     bool isNull() const;
     QString toString() const;
+    static NvAddress parse(const QString& input);
+    bool matchesHostInput(const QString& input) const;
 
     bool operator==(const NvAddress& other) const
     {
@@ -37,3 +42,44 @@ private:
     QString m_Address;
     uint16_t m_Port;
 };
+
+// Per-host user settings. Discovery and polling never replace this list.
+struct HostAddresses
+{
+    QVector<QPair<NvAddress, QString>> manual;
+    NvAddress preferred;
+    QVector<NvAddress> discovered;
+    bool remember(const NvAddress& endpoint);
+
+    int indexOf(const NvAddress& address) const;
+    bool add(const NvAddress& address, const QString& label = {});
+    QVector<NvAddress> candidates(const NvAddress& active, const NvAddress& local,
+                                  const NvAddress& remote, const NvAddress& ipv6,
+                                  bool prioritizeLan) const;
+    void load(QSettings& settings);
+    void save(QSettings& settings) const;
+
+    bool operator==(const HostAddresses& other) const
+    {
+        return manual == other.manual && preferred == other.preferred &&
+               discovered == other.discovered;
+    }
+};
+
+// TCP timings only determine probe order. The caller must verify serverinfo
+// (including the paired certificate when available) before using any endpoint.
+namespace HostRoute {
+struct Sample
+{
+    NvAddress endpoint;
+    int milliseconds = -1;
+    bool onLink = false;
+};
+QVector<NvAddress> order(QVector<Sample> samples, const NvAddress& preferred,
+                         const NvAddress& active);
+QVector<NvAddress> measure(const QVector<NvAddress>& candidates, const NvAddress& preferred,
+                           const NvAddress& active);
+bool onLink(const NvAddress& endpoint);
+QVector<NvAddress> discoveryCandidates(const QVector<QHostAddress>& addresses, quint16 port);
+QVector<NvAddress> expand(const QHostAddress& address, quint16 port);
+}

@@ -42,6 +42,8 @@ class MdnsPendingComputer : public QObject
     Q_OBJECT
 
 public:
+    static constexpr int ResolutionWindowMs = 2000;
+
     explicit MdnsPendingComputer(const QSharedPointer<QMdnsEngine::Server> server,
                                  const QMdnsEngine::Service& service)
         : m_Hostname(service.hostname()),
@@ -122,7 +124,7 @@ private:
         m_Resolver = new QMdnsEngine::Resolver(m_Server.data(), m_Hostname);
         connect(m_Resolver, &QMdnsEngine::Resolver::resolved,
                 this, &MdnsPendingComputer::handleResolvedAddress);
-        QTimer::singleShot(2000, this, &MdnsPendingComputer::handleResolvedTimeout);
+        QTimer::singleShot(ResolutionWindowMs, this, &MdnsPendingComputer::handleResolvedTimeout);
     }
 
     QByteArray m_Hostname;
@@ -229,8 +231,12 @@ public:
     Q_INVOKABLE void stopPollingAsync();
 
     Q_INVOKABLE void addNewHostManually(QString address);
+    Q_INVOKABLE QVariantMap hostAddressStatus(const QString& uuid);
+    Q_INVOKABLE QString normalizeHostAddress(const QString& input) const;
+    Q_INVOKABLE bool saveHostAddresses(const QString& uuid, quint32 revision,
+                                       const QVariantList& manual, const QString& preferred);
 
-    void addNewHost(NvAddress address, bool mdns, QString name = QString(), NvAddress mdnsIpv6Address = NvAddress());
+    void addNewHost(NvAddress address, bool mdns, NvAddress advertisedIpv6 = {});
 
     QString generatePinString();
 
@@ -249,6 +255,7 @@ public:
 
 signals:
     void computerStateChanged(NvComputer* computer);
+    void hostAddressStatusChanged(const QString& uuid);
 
     void pairingCompleted(NvComputer* computer, QString error);
     void directApproval(QString uuid);
@@ -268,8 +275,6 @@ private:
     void saveHosts();
 
     void saveHost(NvComputer* computer);
-
-    QHostAddress getBestGlobalAddressV6(QVector<QHostAddress>& addresses);
 
     void startPollingComputer(NvComputer* computer);
 

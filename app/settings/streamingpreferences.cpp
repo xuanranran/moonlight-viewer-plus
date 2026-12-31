@@ -305,6 +305,12 @@ void StreamingPreferences::reload()
     fps = settings.value(SER_FPS, 60).toInt();
     followScreenResolution = settings.value("followScreenResolution", false).toBool();
     followScreenFps = settings.value("followScreenFps", false).toBool();
+    // An empty list is intentional. Only seed presets for previously unconfigured lists.
+    resolutionPresets = settings
+                            .value("resolutionPresets",
+                                   QStringList{ "1280x720", "1920x1080", "2560x1440", "3840x2160" })
+                            .toStringList();
+    frameRatePresets = settings.value("frameRatePresets", QStringList{ "30", "60" }).toStringList();
     enableYUV444 = settings.value(SER_YUV444, false).toBool();
     fecPercentage = settings.value("fecPercentage", -2).toInt();
     if (fecPercentage < -2 || fecPercentage > 100)
@@ -320,6 +326,9 @@ void StreamingPreferences::reload()
     gameOptimizations = settings.value(SER_GAMEOPTS, true).toBool();
     playAudioOnHost = settings.value(SER_HOSTAUDIO, false).toBool();
     multiController = settings.value(SER_MULTICONT, true).toBool();
+#ifdef Q_OS_MACOS
+    disableAwdl = settings.value("disableAwdl", false).toBool();
+#endif
     enableMdns = settings.value(SER_MDNS, true).toBool();
     quitAppAfter = settings.value(SER_QUITAPPAFTER, false).toBool();
     mouseMode = loadMouseMode(settings);
@@ -907,6 +916,8 @@ void StreamingPreferences::save()
     settings.setValue(SER_FPS, fps);
     settings.setValue("followScreenResolution", followScreenResolution);
     settings.setValue("followScreenFps", followScreenFps);
+    settings.setValue("resolutionPresets", resolutionPresets);
+    settings.setValue("frameRatePresets", frameRatePresets);
     const bool pyrowave = videoCodecConfig == VCC_FORCE_PYROWAVE;
     settings.setValue(SER_BITRATE, pyrowave ? m_LegacyBitrateKbps : bitrateKbps);
     settings.setValue(SER_PYROWAVEBITRATE, pyrowave ? bitrateKbps : m_PyrowaveBitrateKbps);
@@ -922,6 +933,9 @@ void StreamingPreferences::save()
     settings.setValue(SER_GAMEOPTS, gameOptimizations);
     settings.setValue(SER_HOSTAUDIO, playAudioOnHost);
     settings.setValue(SER_MULTICONT, multiController);
+#ifdef Q_OS_MACOS
+    settings.setValue("disableAwdl", disableAwdl);
+#endif
     settings.setValue(SER_MDNS, enableMdns);
     settings.setValue(SER_QUITAPPAFTER, quitAppAfter);
     saveMouseMode(settings, m_HasMouseModeLaunchOverride ? m_PersistedMouseMode : mouseMode);

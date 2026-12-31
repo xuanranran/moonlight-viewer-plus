@@ -1,6 +1,7 @@
 #include "computerseeker.h"
 #include "computermanager.h"
 #include <QTimer>
+#include <algorithm>
 
 ComputerSeeker::ComputerSeeker(ComputerManager *manager, QString computerName, QObject *parent)
     : QObject(parent), m_ComputerManager(manager), m_ComputerName(computerName),
@@ -19,15 +20,23 @@ ComputerSeeker::ComputerSeeker(ComputerManager *manager, QString computerName, Q
             this, &ComputerSeeker::onComputerUpdated);
 }
 
-void ComputerSeeker::start(int timeout)
+void ComputerSeeker::start(int timeout, bool allowDiscoveryWindow)
 {
+    // The first serverinfo reply can arrive before the resolver has even
+    // delivered AAAA records. Keep discovery alive on a cold CLI stream.
+    if (allowDiscoveryWindow) {
+        m_DiscoveryTimer = new QTimer(this);
+        m_DiscoveryTimer->setSingleShot(true);
+        connect(m_DiscoveryTimer, &QTimer::timeout, this, [this] {
+            if (auto* host = findMatchingComputer())
+                onComputerUpdated(host);
+        });
+        m_DiscoveryTimer->start(MdnsPendingComputer::ResolutionWindowMs + 1500);
+    }
     m_TimeoutTimer->start(timeout);
 
     // If we don't know this computer by name, address, or UUID, try adding it
     // manually and see if we can find it by address, hostname, or mDNS.
-    //
-    // NB: We don't do this unconditionally because it will wipe out the user's
-    // manual address if they pass another reachable hostname/address.
     if (!findMatchingComputer()) {
         m_ComputerManager->addNewHostManually(m_ComputerName);
     }
@@ -41,6 +50,22 @@ void ComputerSeeker::onComputerUpdated(NvComputer *computer)
         return;
     }
     if (matchComputer(computer) && isOnline(computer)) {
+        if (m_DiscoveryTimer && m_DiscoveryTimer->isActive()) {
+            QReadLocker lock(&computer->lock);
+            if (computer->routes.preferred.isNull() && computer->easyTierAddress.isNull()) {
+                const auto candidates = computer->addressesLocked();
+                const auto active = computer->activeAddress;
+                lock.unlock();
+                if (!HostRoute::onLink(active) &&
+                    std::none_of(candidates.cbegin(), candidates.cend(),
+                                 [](const NvAddress& address) {
+                                     const QHostAddress ip(address.address());
+                                     return ip.isLinkLocal() && !ip.scopeId().isEmpty();
+                                 }))
+                    return;
+            }
+            m_DiscoveryTimer->stop();
+        }
         m_ComputerManager->stopPollingAsync();
         m_TimeoutTimer->stop();
         emit computerFound(computer);
@@ -57,7 +82,7 @@ bool ComputerSeeker::matchComputer(NvComputer *computer) const
 
     const auto uniqueAddresses = computer->uniqueAddresses();
     for (const NvAddress& addr : uniqueAddresses) {
-        if (addr.address().toLower() == value || addr.toString().toLower() == value) {
+        if (addr.matchesHostInput(m_ComputerName)) {
             return true;
         }
     }

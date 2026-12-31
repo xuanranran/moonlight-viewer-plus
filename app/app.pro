@@ -48,6 +48,7 @@ INCLUDEPATH += $$OUT_PWD/generated
 TEMPLATE = app
 
 INCLUDEPATH += $$PWD/../moonlight-common-c
+DEFINES += MOONLIGHT_VIEWER_STATS
 SOURCES += viewer/viewerconsole.cpp viewer/viewersession.cpp viewer/viewerkeys.cpp viewer/statsstrip.cpp
 HEADERS += viewer/viewerconsole.h viewer/viewerkeys.h viewer/statsstrip.h
 win32 {
@@ -344,6 +345,7 @@ HEADERS += \
     gui/perfstatspreview.h \
     backend/pairedcertificate.h \
     SDL_compat.h \
+    backend/awdlguard.h \
     backend/nvaddress.h \
     backend/nvapp.h \
     backend/usbforwardingenvironment.h \

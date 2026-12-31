@@ -25,10 +25,11 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 90
     env:
-      CI_VERSION: '6.6.2'
-      VIEWER_REVISION: '5'
-      VIEWER_BASE: 57b79789ae236e03d58909eeed16e2c87dbe89fb
-      STOCK_SHA256: c2276ed4cabad18586bb7adeeab6b112e72c3533bc42221e409aa138e44a8e30
+      CI_VERSION: '6.6.3'
+      VIEWER_REVISION: '6'
+      VIEWER_BASE: 7427aa373947170b9e2879759d6312aa1f2feb16
+      STOCK_EXE_SHA256: 77181eb97dffc64b0485f3d3bb0a4bcf65fda6e8b791fb1cb7780404cb78679c
+      STOCK_SHA256: 001fe834c5a4f73284912399812647c5e730726e6fb0d6a72f5d50e9152f8220
       LINK: /INCREMENTAL:NO
     steps:
       - uses: actions/checkout@v4
@@ -112,3 +113,20 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 30
+      - name: Verify upstream grouped statistics layout
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          set "PATH=%QT_ROOT_DIR%\bin;%GITHUB_WORKSPACE%\scripts;%PATH%"
+          set "CL=/utf-8 /FS"
+          set "QT_QPA_PLATFORM=offscreen"
+          set "QT_SCALE_FACTOR=1"
+          mkdir "%RUNNER_TEMP%\stats-check"
+          cd /d "%RUNNER_TEMP%\stats-check"
+          qmake "%GITHUB_WORKSPACE%\tests\overlay_stats_bar\overlay_stats_bar.pro" "CONFIG-=debug_and_release" "CONFIG+=release" "DESTDIR=bin"
+          if errorlevel 1 exit /b 1
+          jom -j4
+          if errorlevel 1 exit /b 1
+          bin\overlay_stats_bar.exe
+          if errorlevel 1 exit /b 1

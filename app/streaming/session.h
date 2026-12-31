@@ -18,6 +18,7 @@
 #include <Limelight.h>
 #include <opus_multistream.h>
 #include "settings/streamingpreferences.h"
+#include "backend/nvcomputer.h"
 #include "input/input.h"
 #include "video/decoder.h"
 #include "audio/renderers/renderer.h"
@@ -440,6 +441,9 @@ private:
     QSize m_BaseStreamResolution;
     DECODER_RENDERER_CALLBACKS m_VideoCallbacks;
     AUDIO_RENDERER_CALLBACKS m_AudioCallbacks;
+    // Polling may resume while a session is running. Keep all auxiliary
+    // control channels on this session's verified media endpoint.
+    NvComputer m_SessionHost;
     NvComputer* m_Computer;
 #ifdef HAVE_EASYTIER
     std::shared_ptr<EasyTier::Route> m_DirectRoute;
@@ -458,6 +462,9 @@ private:
     Uint32 m_FullScreenFlag;
     QQuickWindow* m_QtWindow;
     QWindow* m_WaylandStreamWindow;
+#ifdef HAS_QT_SDL_WAYLAND_BRIDGE
+    bool m_WaylandPreferVulkan = false;
+#endif
     WaylandWindowSnapshot m_WaylandWindowSnapshot;
     bool m_WaylandOverlayShortcutPressed;
     bool m_UnexpectedTermination;

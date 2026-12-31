@@ -270,6 +270,9 @@ public:
     Q_PROPERTY(int fps MEMBER fps NOTIFY displayModeChanged)
     Q_PROPERTY(bool followScreenResolution MEMBER followScreenResolution NOTIFY displayModeChanged)
     Q_PROPERTY(bool followScreenFps MEMBER followScreenFps NOTIFY displayModeChanged)
+    Q_PROPERTY(
+        QStringList resolutionPresets MEMBER resolutionPresets NOTIFY resolutionPresetsChanged)
+    Q_PROPERTY(QStringList frameRatePresets MEMBER frameRatePresets NOTIFY frameRatePresetsChanged)
     Q_PROPERTY(int bitrateKbps MEMBER bitrateKbps NOTIFY bitrateChanged)
     Q_PROPERTY(int fecPercentage MEMBER fecPercentage NOTIFY fecChanged)
     Q_PROPERTY(int fixedFecPercentage MEMBER fixedFecPercentage NOTIFY fixedFecChanged)
@@ -279,6 +282,7 @@ public:
     Q_PROPERTY(bool gameOptimizations MEMBER gameOptimizations NOTIFY gameOptimizationsChanged)
     Q_PROPERTY(bool playAudioOnHost MEMBER playAudioOnHost NOTIFY playAudioOnHostChanged)
     Q_PROPERTY(bool multiController MEMBER multiController NOTIFY multiControllerChanged)
+    Q_PROPERTY(bool disableAwdl MEMBER disableAwdl NOTIFY disableAwdlChanged)
     Q_PROPERTY(bool enableMdns MEMBER enableMdns NOTIFY enableMdnsChanged)
     Q_PROPERTY(bool quitAppAfter MEMBER quitAppAfter NOTIFY quitAppAfterChanged)
     enum MouseMode
@@ -397,6 +401,8 @@ public:
     int fps;
     bool followScreenResolution;
     bool followScreenFps;
+    QStringList resolutionPresets;
+    QStringList frameRatePresets;
     std::optional<QSize> cliResolutionOverride;
     std::optional<int> cliFpsOverride;
     int bitrateKbps;
@@ -408,6 +414,7 @@ public:
     bool gameOptimizations;
     bool playAudioOnHost;
     bool multiController;
+    bool disableAwdl = false;
     bool enableMdns;
     bool quitAppAfter;
     MouseMode mouseMode;
@@ -510,6 +517,8 @@ public:
 
 signals:
     void displayModeChanged();
+    void resolutionPresetsChanged();
+    void frameRatePresetsChanged();
     void bitrateChanged();
     void fecChanged();
     void fixedFecChanged();
@@ -520,6 +529,7 @@ signals:
     void playAudioOnHostChanged();
     void multiControllerChanged();
     void unsupportedFpsChanged();
+    void disableAwdlChanged();
     void enableMdnsChanged();
     void quitAppAfterChanged();
     void mouseModeChanged();

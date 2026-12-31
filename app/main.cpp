@@ -99,6 +99,9 @@ static QString getStartupApplicationDir(const char* argv0)
 #include "streaming/waylandqtsdlbridge.h"
 #endif
 #include "settings/streamingpreferences.h"
+#ifdef Q_OS_MACOS
+#include "backend/awdlguard.h"
+#endif
 #include "gui/sdlgamepadkeynavigation.h"
 #include "gui/quitawareapplication.h"
 #include "gui/windowplacement.h"
@@ -1649,6 +1652,12 @@ int main(int argc, char *argv[])
 #endif
     }
 
+#ifdef Q_OS_MACOS
+    if ((commandLineParserResult == GlobalCommandLineParser::NormalStartRequested ||
+         commandLineParserResult == GlobalCommandLineParser::StreamRequested) &&
+        StreamingPreferences::get()->disableAwdl)
+        AwdlGuard::start();
+#endif
     int err = app.exec();
 
     // Give worker tasks time to properly exit. Fixes PendingQuitTask

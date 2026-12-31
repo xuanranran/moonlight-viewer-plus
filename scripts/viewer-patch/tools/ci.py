@@ -41,6 +41,8 @@ def prepare():
             if not (stock.parent / name).resolve().is_relative_to(stock.parent.resolve()):
                 raise SystemExit("Invalid input entry")
         z.extractall(stock.parent)
+    if digest(stock) != os.environ["STOCK_EXE_SHA256"]:
+        raise SystemExit("Upstream executable checksum mismatch")
     commit = subprocess.check_output(["git", "log", "-1", "--format=%H", "--", "app",
                                       "moonlight-common-c", "scripts/build-viewer.ps1"], cwd=root).decode().strip()
     python("tools/make_patch.py", "--stock", stock, "--target", out / f"Moonlight-VPlus-{version}-R{revision}-Windows-x64.zip",
@@ -61,6 +63,9 @@ def verify():
     def invoke(mode):
         subprocess.run([str(manager),mode,str(exe)],check=True,timeout=300)
     invoke("--apply")
+    backup = trial / f"Moonlight.{version}.0.original.bak"
+    if digest(backup) != original:
+        raise SystemExit("Patch did not preserve a verified stock backup")
     if digest(exe) != info["targetHash"] or digest(stock) != original:
         raise SystemExit("Patch did not match expected program")
     invoke("--apply")
@@ -70,7 +75,7 @@ def verify():
     result.check_returncode()
     print("Cloud-built Moonlight on original runtime",result.stdout.decode("utf-8","replace").strip())
     invoke("--restore")
-    if digest(exe) != original or digest(stock) != original:
+    if digest(exe) != original or digest(stock) != original or digest(backup) != original:
         raise SystemExit("Original restore mismatch")
     print("PASS apply twice, start and restore the original program")
     info.update(buildCommit=os.environ["GITHUB_SHA"], runId=os.environ["GITHUB_RUN_ID"], managerSha256=digest(manager))

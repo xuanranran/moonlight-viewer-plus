@@ -3,8 +3,7 @@
 #include "overlayrasterwindow.h"
 #include "overlaywindowpolicy.h"
 #include "perfstatssample.h"
-#include "viewer/statsstrip.h"
-#ifdef Q_OS_WIN32
+#if defined(MOONLIGHT_VIEWER_STATS) && defined(Q_OS_WIN32)
 #include "viewer/winstatssurface.h"
 #endif
 
@@ -14,14 +13,15 @@
 #include <QRect>
 #include <QStringList>
 
+class StreamingPreferences;
+
 // 统计条窗口的样式配置。字段顺序、显隐、名称覆盖都来自用户偏好；
 // anchor 是六处固定位置，layout 是水平/垂直排列。
 struct PerfStatsBarConfig
 {
-    int fontPixels = 15;
-    int fieldGap = 24;
-    int transparency = 7;
-    bool enabled = false;
+    static PerfStatsBarConfig fromPreferences(const StreamingPreferences& prefs,
+                                              const QString& language);
+
     bool compact = false;
     QString language = QStringLiteral("en");
     QString anchor = QStringLiteral("tc");
@@ -29,9 +29,13 @@ struct PerfStatsBarConfig
     QStringList order;
     QStringList hidden;
     QJsonObject overrides;
+    int fontPixels = 15;
+    int fieldGap = 14;
+    int transparency = -1;
+    bool fixedStrip = false;
 };
 
-// Native statistics, sized from the current viewer preferences.
+// 串流和设置预览共用同一份物理像素布局。
 class OverlayStatsBar : public OverlayRasterWindow
 {
     Q_OBJECT
@@ -64,42 +68,52 @@ private slots:
     void applyPendingSample();
 
 private:
-    using Field = StatsStrip::Field;
-
-    // 一段同字体的文字，gap 是它和下一段之间的距离
-    struct Run
+    friend class StatsBarTest;
+    struct Field
     {
-        QFont font;
-        QString text;
-        int gap = 0;
-        int reserve = 0;
+        QString id;
+        QString label;
+        QString value;
+        QString unit;
+        QString group;
+        QColor color;
+        bool showIcon = false;
+        int labelRows = 1; // 0 表示标题已由上一行绘制
+        int valueWidth = 0;
+        int unitWidth = 0;
+        int labelWidth = 0;
+        int width = 0;
+        QRect rect;
     };
 
     QList<Field> buildFields() const;
-    QList<Run> fieldRuns(const Field& field) const;
+    QSize layoutFields(int availableWidth);
     QString labelFor(const QString& id) const;
     QString resolveAnchor() const;
     void relayout();
-    void requestRepaint();
+#ifdef MOONLIGHT_VIEWER_STATS
+    bool renderStrip();
+    QImage m_Strip;
+#ifdef Q_OS_WIN32
+    WinStatsSurface m_Surface;
+    QPoint m_NativeAnchor;
+#endif
+#endif
+    QRect m_NativeBounds;
 
     PerfStatsBarConfig m_Config;
     PerfStatsSample m_Sample;      // 解码线程写入
     PerfStatsSample m_PaintSample; // 主线程绘制用的副本
     QMutex m_SampleMutex;
-    QList<QList<Run>> m_Lines;
+    QList<Field> m_Fields;
+    QList<QLine> m_Dividers;
+    qreal m_ContentScale = 1;
     bool m_HasSample = false;
     bool m_Displayed = false;
     bool m_RepaintPending = false; // 仅主线程：update() 已排队，paintOverlay 尚未执行
 
     int m_ParentX = 0, m_ParentY = 0, m_ParentW = 0, m_ParentH = 0;
-    QRect m_NativeBounds;
-    QImage m_Strip;
-#ifdef Q_OS_WIN32
-    WinStatsSurface m_Surface;
-#endif
     QPoint m_AnchorOffset;
-    QPoint m_NativeAnchor;
     QFont m_ValueFont;
-    QFont m_BoldFont;   // 延迟、码率、耗时：旧版的 **粗体**
-    QFont m_MediumFont; // Mbps：旧版的 {16}
+    QFont m_SecondaryFont; // 标签和单位
 };

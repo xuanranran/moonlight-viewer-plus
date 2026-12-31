@@ -27,6 +27,8 @@
         <file>gui/ErrorMessageDialog.qml</file>
         <file>gui/NavigableMessageDialog.qml</file>
         <file>gui/NavigableDialog.qml</file>
+        <file>gui/ChoiceDialog.qml</file>
+        <file>gui/PartnershipCard.qml</file>
         <file>gui/GamepadKeyboard.qml</file>
         <file>gui/BackgroundSourceDialog.qml</file>
         <file>gui/CenteredGridView.qml</file>
@@ -37,6 +39,8 @@
         <file>gui/theme/FocusRing.qml</file>
         <file>gui/theme/MicroLabel.qml</file>
         <file>gui/theme/HardButton.qml</file>
+        <file>gui/theme/CompactButton.qml</file>
+        <file>gui/theme/SelectableRow.qml</file>
         <file>gui/theme/HardLink.qml</file>
         <file>gui/theme/HardCheckBox.qml</file>
         <file>gui/theme/HardSwitch.qml</file>
@@ -55,6 +59,8 @@
         <file>gui/settings/HdrBrightnessCard.qml</file>
         <file>gui/settings/BasicSettingsPage.qml</file>
         <file>gui/settings/ViewerSettingsPage.qml</file>
+        <file>gui/settings/DisplayPresets.js</file>
+        <file>gui/settings/DisplayPresetDialog.qml</file>
         <file>gui/settings/DisplaySettingsPage.qml</file>
         <file>gui/settings/PerfStatsSettingsPage.qml</file>
         <file>gui/settings/PerfStatsEditorPanel.qml</file>
