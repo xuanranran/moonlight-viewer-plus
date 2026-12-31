@@ -73,7 +73,7 @@ constexpr LocalNames kRttNames[] = {
     {"ru", "Задержка сети", "Задержка"}, {"sv", "Nätverksfördröjning", "Fördröjning"},
     {"ta", "நெட்வொர்க் தாமதம்", "தாமதம்"}, {"th", "ความหน่วงเครือข่าย", "หน่วง"},
     {"tr", "Ağ gecikmesi", "Gecikme"}, {"uk", "Затримка мережі", "Затримка"},
-    {"vi", "Độ trễ mạng", "Trễ"}, {"zh-CN", "往返时延 (RTT)", "延迟"},
+    {"vi", "Độ trễ mạng", "Trễ"}, {"zh-CN", "往返时延 (RTT)", "往返时延"},
     {"zh-TW", "網路延遲", "延遲"},
 };
 constexpr LocalNames kLossNames[] = {
@@ -91,7 +91,7 @@ constexpr LocalNames kLossNames[] = {
     {"ru", "Потеря кадров", "Потеря"}, {"sv", "Förlorade bildrutor", "Förlust"},
     {"ta", "இழப்பு", "இழப்பு"}, {"th", "เฟรมสูญหาย", "สูญหาย"},
     {"tr", "Kare kaybı", "Kayıp"}, {"uk", "Втрата кадрів", "Втрата"},
-    {"vi", "Mất khung hình", "Mất"}, {"zh-CN", "网络丢帧率", "丢帧"},
+    {"vi", "Mất khung hình", "Mất"}, {"zh-CN", "网络丢帧率", "网络丢帧"},
     {"zh-TW", "丟影格比例", "丟格"},
 };
 constexpr LocalNames kBitrateNames[] = {
@@ -109,7 +109,7 @@ constexpr LocalNames kBitrateNames[] = {
     {"ru", "Текущий битрейт", "Битрейт"}, {"sv", "Aktuell bithastighet", "Bithastighet"},
     {"ta", "தற்போதைய பிட்ரேட்", "பிட்ரேட்"}, {"th", "บิตเรตปัจจุบัน", "บิตเรต"},
     {"tr", "Güncel bit hızı", "Bit hızı"}, {"uk", "Поточний бітрейт", "Бітрейт"},
-    {"vi", "Tốc độ bit hiện tại", "Tốc độ bit"}, {"zh-CN", "视频接收速率", "码率"},
+    {"vi", "Tốc độ bit hiện tại", "Tốc độ bit"}, {"zh-CN", "视频接收速率", "接收速率"},
     {"zh-TW", "即時位元率", "位元率"},
 };
 constexpr LocalNames kDecodeFpsNames[] = {

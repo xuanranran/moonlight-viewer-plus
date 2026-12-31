@@ -1,4 +1,5 @@
 #include "viewerconsole.h"
+#include "statscolor.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -154,6 +155,10 @@ ViewerConsole::ViewerConsole(QObject* parent) : QObject(parent)
     m_Font = qBound(10, s.value("viewer/font", 15).toInt(), 24);
     m_Gap = qBound(8, s.value("viewer/gap", 24).toInt(), 48);
     m_Transparency = qBound(0, s.value("viewer/transparency", 7).toInt(), 100);
+    m_HdrBoost = s.value("viewer/hdrBoost", true).toBool();
+    m_HdrNits = qBound(StatsColor::MinNits,
+                       s.value("viewer/hdrNits", StatsColor::DefaultNits).toInt(),
+                       StatsColor::MaxNits);
     m_Name = QHostInfo::localHostName().left(48);
     if (m_Name.isEmpty())
         m_Name = QStringLiteral("Viewer PC");
@@ -555,10 +560,13 @@ void ViewerConsole::poll()
     msg["name"] = m_Name;
     msg["auto"] = m_Auto;
     msg["delay"] = m_Delay;
-    msg["style"] = QJsonObject{ { "font", m_Font },
-                                { "gap", m_Gap },
-                                { "transparency", m_Transparency },
-                                { "enabled", true } };
+    QJsonObject style{ { "font", m_Font }, { "gap", m_Gap },
+                       { "transparency", m_Transparency }, { "enabled", true } };
+#ifdef MOONLIGHT_HDR_OVERLAY
+    style["hdrBoost"] = m_HdrBoost;
+    style["hdrNits"] = m_HdrNits;
+#endif
+    msg["style"] = style;
     msg["ack"] = m_Ack;
     msg["ok"] = m_AckOK;
     auto req = requestFor(m_Address, "/agent");
@@ -663,13 +671,39 @@ bool ViewerConsole::apply(const Handler& handler)
             alpha = style["transparency"].toInt(-1);
         if (font < 10 || font > 24 || gap < 8 || gap > 48 || alpha < 0 || alpha > 100)
             return false;
-        m_Font = font;
-        m_Gap = gap;
-        m_Transparency = alpha;
+        // Older consoles send only the three SDR appearance fields. Keep
+        // the existing HDR preference unless both extension values are valid.
+        const bool hasHdr = style.contains("hdrBoost") || style.contains("hdrNits");
+        int targetNits = m_HdrNits;
+        bool boost = m_HdrBoost;
+        if (hasHdr) {
+#ifdef MOONLIGHT_HDR_OVERLAY
+            const int nits = style["hdrNits"].toInt(-1);
+            if (!style["hdrBoost"].isBool() || nits < StatsColor::MinNits ||
+                nits > StatsColor::MaxNits)
+                return false;
+            boost = style["hdrBoost"].toBool();
+            targetNits = nits;
+#else
+            return false;
+#endif
+        }
         QSettings s;
         s.setValue("viewer/font", font);
         s.setValue("viewer/gap", gap);
         s.setValue("viewer/transparency", alpha);
+        if (hasHdr) {
+            s.setValue("viewer/hdrBoost", boost);
+            s.setValue("viewer/hdrNits", targetNits);
+        }
+        s.sync();
+        if (s.status() != QSettings::NoError)
+            return false;
+        m_Font = font;
+        m_Gap = gap;
+        m_Transparency = alpha;
+        m_HdrBoost = boost;
+        m_HdrNits = targetNits;
         emit preferencesChanged();
         return true;
     }

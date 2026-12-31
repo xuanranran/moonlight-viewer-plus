@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 90
     env:
       CI_VERSION: '6.6.3'
-      VIEWER_REVISION: '6'
+      VIEWER_REVISION: '7'
       VIEWER_BASE: 7427aa373947170b9e2879759d6312aa1f2feb16
       STOCK_EXE_SHA256: 77181eb97dffc64b0485f3d3bb0a4bcf65fda6e8b791fb1cb7780404cb78679c
       STOCK_SHA256: 001fe834c5a4f73284912399812647c5e730726e6fb0d6a72f5d50e9152f8220
@@ -177,3 +177,32 @@ jobs:
               Get-Content -LiteralPath 'stats-report.txt' -Encoding utf8
           }
           if ($code -ne 0) { throw "Overlay statistics test exit $code" }
+      - name: Build viewer HDR overlay verification
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          set "PATH=%QT_ROOT_DIR%\bin;%GITHUB_WORKSPACE%\scripts;%PATH%"
+          set "CL=/utf-8 /FS"
+          mkdir "%RUNNER_TEMP%\hdr-check"
+          cd /d "%RUNNER_TEMP%\hdr-check"
+          qmake "%GITHUB_WORKSPACE%\scripts\viewer-patch\tools\check-overlay.pro" "CONFIG+=release" "DESTDIR=bin"
+          if errorlevel 1 exit /b 1
+          jom -j4
+          if errorlevel 1 exit /b 1
+      - name: Verify scRGB conversion and unchanged SDR output
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_SCALE_FACTOR: '1'
+        run: |
+          $env:QT_QPA_FONTDIR = "$env:RUNNER_TEMP\stats-check\fonts"
+          $env:PATH = "$env:QT_ROOT_DIR\bin;$env:PATH"
+          & "$env:RUNNER_TEMP\hdr-check\bin\ViewerOverlayCheck.exe"
+          if ($LASTEXITCODE) { throw 'Overlay verification failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViewerOverlayCheck-${{ github.run_id }}
+          path: ${{ runner.temp }}/hdr-check/bin/ViewerOverlayCheck.exe
+          if-no-files-found: error
+          retention-days: 7

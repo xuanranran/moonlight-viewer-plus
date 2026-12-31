@@ -49,12 +49,13 @@ TEMPLATE = app
 
 INCLUDEPATH += $$PWD/../moonlight-common-c
 DEFINES += MOONLIGHT_VIEWER_STATS
-SOURCES += viewer/viewerconsole.cpp viewer/viewersession.cpp viewer/viewerkeys.cpp viewer/statsstrip.cpp
-HEADERS += viewer/viewerconsole.h viewer/viewerkeys.h viewer/statsstrip.h
+SOURCES += viewer/viewerconsole.cpp viewer/viewersession.cpp viewer/viewerkeys.cpp
+HEADERS += viewer/viewerconsole.h viewer/viewerkeys.h
 win32 {
+    DEFINES += MOONLIGHT_HDR_OVERLAY
     LIBS += -lcrypt32 -ldcomp
     SOURCES += viewer/winstatssurface.cpp
-    HEADERS += viewer/winstatssurface.h
+    HEADERS += viewer/winstatssurface.h viewer/statscolor.h
 }
 
 include(../file-mapping/file-mapping.pri)

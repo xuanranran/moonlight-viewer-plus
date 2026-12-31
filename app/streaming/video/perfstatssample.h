@@ -10,6 +10,7 @@ struct PerfStatsSample
 {
     bool hasVideo = false; // 收到帧且解码器尺寸已知
     bool hdrVideo = false; // Active host transfer mode, independent of client HDR preferences.
+    float sdrWhiteNits = 200.f; // SDR reference for the unboosted background on an HDR output.
     int videoWidth = 0;
     int videoHeight = 0;
     double totalFps = 0;

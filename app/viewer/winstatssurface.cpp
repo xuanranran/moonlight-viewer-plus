@@ -2,6 +2,7 @@
 #define NOMINMAX
 #endif
 #include "winstatssurface.h"
+#include "statscolor.h"
 #include <QVector>
 #include <qfloat16.h>
 
@@ -10,9 +11,6 @@
 #include <dxgi1_6.h>
 #include <dcomp.h>
 #include <wrl/client.h>
-#include <array>
-#include <cmath>
-#include <cstring>
 
 using Microsoft::WRL::ComPtr;
 
@@ -23,57 +21,13 @@ bool hdrOutput(IDXGIOutput6* output, DXGI_OUTPUT_DESC1& desc)
            desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
 }
 
-const std::array<float, 256>& linearValues()
-{
-    static const auto table = [] {
-        std::array<float, 256> values{};
-        for (int i = 0; i < 256; ++i) {
-            const float s = i / 255.f;
-            values[i] = s <= 0.04045f ? s / 12.92f : std::pow((s + 0.055f) / 1.055f, 2.4f);
-        }
-        return values;
-    }();
-    return table;
-}
-
-// Convert the premultiplied sRGB strip, not the stream itself. In scRGB 1.0
-// represents 80 nits. The panel stays dark while the text receives a boost.
-void convertStrip(const QImage& image, float peak, QVector<qfloat16>& out)
-{
-    const auto& lut = linearValues();
-    out.resize(image.width() * image.height() * 4);
-    auto* dest = out.data();
-    for (int y = 0; y < image.height(); ++y) {
-        const uchar* src = image.constScanLine(y);
-        for (int x = 0; x < image.width(); ++x, src += 4) {
-            const int alpha = src[3];
-            if (!alpha) {
-                for (int c = 0; c < 4; ++c)
-                    *dest++ = qfloat16(0.f);
-                continue;
-            }
-            const float opacity = alpha / 255.f;
-            const float gain = (src[1] * 255 > alpha * 64 ? peak / 80.f : 2.5f) * opacity;
-            for (int c = 2; c >= 0; --c) {
-                const int channel = qMin(255, (src[c] * 255 + alpha / 2) / alpha);
-                *dest++ = qfloat16(lut[channel] * gain);
-            }
-            *dest++ = qfloat16(opacity);
-        }
-    }
-}
-}
+} // namespace
 
 struct WinStatsSurface::Surface
 {
     HWND hwnd = nullptr;
     HMONITOR display = nullptr;
     QSize size;
-    bool hdr = false;
-    HDC canvas = nullptr;
-    HBITMAP dib = nullptr;
-    HGDIOBJ original = nullptr;
-    void* bits = nullptr;
     ComPtr<IDXGIOutput6> output;
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
@@ -87,45 +41,16 @@ struct WinStatsSurface::Surface
     {
         if (hwnd)
             DestroyWindow(hwnd);
-        if (canvas && original && original != HGDI_ERROR)
-            SelectObject(canvas, original);
-        if (dib)
-            DeleteObject(dib);
-        if (canvas)
-            DeleteDC(canvas);
     }
 
     bool createWindow()
     {
-        DWORD flags =
-            WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_TOPMOST;
-        if (hdr)
-            flags |= WS_EX_NOREDIRECTIONBITMAP;
+        const DWORD flags = WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
+                            WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP;
         hwnd = CreateWindowExW(flags, L"STATIC", L"Moonlight V+ Stats", WS_POPUP | WS_DISABLED,
                                0, 0, size.width(), size.height(), nullptr, nullptr,
                                GetModuleHandleW(nullptr), nullptr);
         return hwnd != nullptr;
-    }
-
-    bool initSdr()
-    {
-        if (!createWindow())
-            return false;
-        canvas = CreateCompatibleDC(nullptr);
-        if (!canvas)
-            return false;
-        BITMAPINFO info{};
-        info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-        info.bmiHeader.biWidth = size.width();
-        info.bmiHeader.biHeight = -size.height();
-        info.bmiHeader.biPlanes = 1;
-        info.bmiHeader.biBitCount = 32;
-        info.bmiHeader.biCompression = BI_RGB;
-        dib = CreateDIBSection(canvas, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-        if (!dib || !bits)
-            return false;
-        original = SelectObject(canvas, dib);
-        return original && original != HGDI_ERROR;
     }
 
     bool initHdr()
@@ -180,38 +105,28 @@ struct WinStatsSurface::Surface
                SUCCEEDED(target->SetRoot(visual.Get())) && SUCCEEDED(compositor->Commit());
     }
 
-    bool draw(const QImage& image, QPoint origin)
+    int draw(const QImage& panel, const QImage& foreground, QPoint origin, int requested,
+             float whiteNits)
     {
-        if (hdr) {
-            DXGI_OUTPUT_DESC1 info{};
-            if (!hdrOutput(output.Get(), info))
-                return false;
-            const float peak = info.MaxLuminance > 0 ? qMin(info.MaxLuminance, 480.f) : 480.f;
-            convertStrip(image, peak, pixels);
-            ComPtr<ID3D11Texture2D> back;
-            if (FAILED(chain->GetBuffer(0, IID_PPV_ARGS(&back))))
-                return false;
-            context->UpdateSubresource(back.Get(), 0, nullptr, pixels.constData(), size.width() * 8,
-                                       0);
-            if (FAILED(chain->Present(0, 0)))
-                return false;
-        } else {
-            for (int y = 0; y < size.height(); ++y)
-                std::memcpy(static_cast<uchar*>(bits) + y * size.width() * 4,
-                            image.constScanLine(y), size.width() * 4);
-            POINT offset{}, position{ origin.x(), origin.y() };
-            SIZE dim{ size.width(), size.height() };
-            BLENDFUNCTION blend{ AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-            if (!UpdateLayeredWindow(hwnd, nullptr, &position, &dim, canvas, &offset, 0, &blend,
-                                     ULW_ALPHA))
-                return false;
-        }
+        DXGI_OUTPUT_DESC1 info{};
+        if (!hdrOutput(output.Get(), info))
+            return 0;
+        const int targetNits = StatsColor::effectiveNits(requested, info.MaxLuminance);
+        StatsColor::composite(panel, foreground, targetNits, whiteNits, pixels);
+        ComPtr<ID3D11Texture2D> back;
+        if (FAILED(chain->GetBuffer(0, IID_PPV_ARGS(&back))))
+            return 0;
+        context->UpdateSubresource(back.Get(), 0, nullptr, pixels.constData(), size.width() * 8, 0);
+        if (FAILED(chain->Present(0, 0)))
+            return 0;
         RECT old{};
         if (!IsWindowVisible(hwnd) || !GetWindowRect(hwnd, &old) || old.left != origin.x() ||
-            old.top != origin.y())
-            return SetWindowPos(hwnd, HWND_TOPMOST, origin.x(), origin.y(), size.width(),
-                                size.height(), SWP_SHOWWINDOW | SWP_NOACTIVATE) != FALSE;
-        return true;
+            old.top != origin.y()) {
+            if (!SetWindowPos(hwnd, HWND_TOPMOST, origin.x(), origin.y(), size.width(),
+                              size.height(), SWP_SHOWWINDOW | SWP_NOACTIVATE))
+                return 0;
+        }
+        return targetNits;
     }
 };
 
@@ -236,38 +151,42 @@ bool WinStatsSurface::moveTo(QPoint origin)
                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE) != FALSE;
 }
 
-bool WinStatsSurface::present(const QImage& image, QPoint origin, bool hdr)
+int WinStatsSurface::present(const QImage& panel, const QImage& foreground, QPoint origin,
+                             int targetNits, float sdrWhiteNits)
 {
-    if (image.isNull() || image.format() != QImage::Format_ARGB32_Premultiplied ||
-        image.width() > 16384 || image.height() > 512) {
+    if (panel.isNull() || panel.size() != foreground.size() ||
+        panel.format() != QImage::Format_ARGB32_Premultiplied ||
+        foreground.format() != QImage::Format_ARGB32_Premultiplied) {
         hide();
-        return false;
+        return 0;
     }
-    const POINT middle{ origin.x() + image.width() / 2, origin.y() + image.height() / 2 };
+    const POINT middle{ origin.x() + panel.width() / 2, origin.y() + panel.height() / 2 };
     HMONITOR monitor = MonitorFromPoint(middle, MONITOR_DEFAULTTONEAREST);
     const auto now = GetTickCount64();
-    bool useHdr = hdr && monitor && (m_RetryMonitor != monitor || now >= m_RetryAfter);
-    for (;;) {
-        // Keep a working SDR window visible when probing HDR on an SDR monitor.
-        const bool create = !m_Surface || m_Surface->size != image.size() ||
-                            m_Surface->hdr != useHdr || m_Surface->display != monitor;
-        if (create) {
-            auto next = std::make_unique<Surface>();
-            next->size = image.size();
-            next->display = monitor;
-            next->hdr = useHdr;
-            if (useHdr ? next->initHdr() : next->initSdr())
-                m_Surface = std::move(next);
-        }
-        if (m_Surface && m_Surface->hdr == useHdr && m_Surface->size == image.size() &&
-            (!useHdr || m_Surface->display == monitor) && m_Surface->draw(image, origin))
-            return true;
-        if (!useHdr) {
-            m_Surface.reset();
-            return false;
-        }
-        m_RetryMonitor = monitor;
-        m_RetryAfter = now + 5000;
-        useHdr = false;
+    if (!monitor || (m_RetryMonitor == monitor && now < m_RetryAfter)) {
+        hide();
+        return 0;
     }
+    if (!m_Surface || m_Surface->size != panel.size() || m_Surface->display != monitor) {
+        auto next = std::make_unique<Surface>();
+        next->size = panel.size();
+        next->display = monitor;
+        if (!next->initHdr()) {
+            m_Surface.reset();
+            m_RetryMonitor = monitor;
+            m_RetryAfter = now + 3000;
+            return 0;
+        }
+        m_Surface = std::move(next);
+    }
+    const int applied = m_Surface->draw(panel, foreground, origin, targetNits, sdrWhiteNits);
+    if (applied <= 0) {
+        m_Surface.reset();
+        m_RetryMonitor = monitor;
+        m_RetryAfter = now + 3000;
+    } else {
+        m_RetryMonitor = nullptr;
+        m_RetryAfter = 0;
+    }
+    return applied;
 }

@@ -3,7 +3,7 @@
 #include "overlayrasterwindow.h"
 #include "overlaywindowpolicy.h"
 #include "perfstatssample.h"
-#if defined(MOONLIGHT_VIEWER_STATS) && defined(Q_OS_WIN32)
+#ifdef MOONLIGHT_HDR_OVERLAY
 #include "viewer/winstatssurface.h"
 #endif
 
@@ -32,7 +32,8 @@ struct PerfStatsBarConfig
     int fontPixels = 15;
     int fieldGap = 14;
     int transparency = -1;
-    bool fixedStrip = false;
+    bool hdrBoost = true;
+    int hdrNits = 480;
 };
 
 // 串流和设置预览共用同一份物理像素布局。
@@ -49,6 +50,7 @@ public:
     // 否则 update() 排队的重绘要等下一个 SDL 事件才会被处理。
     bool needsEventProcessing() const { return m_RepaintPending; }
     bool displayingStats() const { return m_Displayed && m_HasSample; }
+    int activeHdrNits() const { return m_ActiveHdrNits; }
 
     // 主线程调用。
     void setConfig(const PerfStatsBarConfig& config);
@@ -91,14 +93,15 @@ private:
     QString labelFor(const QString& id) const;
     QString resolveAnchor() const;
     void relayout();
-#ifdef MOONLIGHT_VIEWER_STATS
-    bool renderStrip();
-    QImage m_Strip;
-#ifdef Q_OS_WIN32
+    void paintPanel(QPainter& painter, QSizeF pixels) const;
+    void paintFields(QPainter& painter) const;
+    const QFont& numberFont(const QString& id) const;
+#ifdef MOONLIGHT_HDR_OVERLAY
+    bool presentHdr(QSize pixels);
     WinStatsSurface m_Surface;
     QPoint m_NativeAnchor;
 #endif
-#endif
+    int m_ActiveHdrNits = 0;
     QRect m_NativeBounds;
 
     PerfStatsBarConfig m_Config;
@@ -115,5 +118,7 @@ private:
     int m_ParentX = 0, m_ParentY = 0, m_ParentW = 0, m_ParentH = 0;
     QPoint m_AnchorOffset;
     QFont m_ValueFont;
-    QFont m_SecondaryFont; // 标签和单位
+    QFont m_SecondaryFont; // labels
+    QFont m_UnitFont;
+    QFont m_BoldFont;
 };

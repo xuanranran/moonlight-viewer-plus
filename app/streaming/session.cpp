@@ -3502,10 +3502,13 @@ void Session::applyPerfStatsSample()
         std::lock_guard<std::mutex> locker(m_PerfSampleMutex);
         sample = m_PendingPerfSample;
     }
+    if (sample.hdrVideo && m_LastClientSdrWhiteNits >= 50.f)
+        sample.sdrWhiteNits = m_LastClientSdrWhiteNits;
     if (m_ViewerStarted && m_ViewerMetrics.load() && sample.hasVideo) {
         QJsonObject fields{ { "width", sample.videoWidth },
                             { "height", sample.videoHeight },
                             { "codec", sample.codec },
+                            { "hdrVideo", sample.hdrVideo },
                             { "received", sample.receivedFps } };
         if (sample.processingStatsValid)
             fields["rendered"] = sample.renderedFps;

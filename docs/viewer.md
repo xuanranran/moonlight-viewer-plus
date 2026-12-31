@@ -12,4 +12,4 @@ View-only mode blocks forwarded input. It retains native title-bar actions and t
 
 Use the [GitHub Actions workflow](../.github/workflows/viewer-windows.yml) for the Windows client and manager. The job tests installation, repeated application and restoration on an official runtime copy before uploading artifacts.
 
-The compact horizontal bar retains fixed columns, the rounded labels and Windows HDR presentation. Full and vertical views use the 6.6.3 grouped layout. The web console can adjust the font size, spacing and background transparency in either layout.
+Both orientations now use the 6.6.3 moon-phase layout with rounded labels and ModeSeven digits. The original compact switch selects short labels. The web console controls font size, spacing, background transparency and the Windows HDR foreground target (100–4500 nits, default 480). The HDR path requires an active HDR stream and a local HDR output. It caps the target at the reported display peak, or 480 nits if unknown. SDR streams, previews and disabled boost use the standard Qt path. The stream and system brightness stay unchanged.

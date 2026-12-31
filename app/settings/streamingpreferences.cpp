@@ -395,16 +395,8 @@ void StreamingPreferences::reload()
     perfStatsLanguage = settings.value(SER_PERFSTATS_LANGUAGE, "auto").toString();
     perfStatsAnchor = settings.value(SER_PERFSTATS_ANCHOR, "tc").toString();
     perfStatsLayout = settings.value(SER_PERFSTATS_LAYOUT, "horizontal").toString();
-    perfStatsOrder =
-        settings
-            .value(
-                SER_PERFSTATS_ORDER,
-                R"(["spec","codec","enhance","renderFps","rx","decodeFps","rtt","loss","bitrate","renderMs","decodeMs","hostMs"])")
-            .toString();
-    perfStatsHidden = settings
-                          .value(SER_PERFSTATS_HIDDEN,
-                                 R"(["renderMs","decodeMs","hostMs","decodeFps","enhance"])")
-                          .toString();
+    perfStatsOrder = settings.value(SER_PERFSTATS_ORDER, "").toString();
+    perfStatsHidden = settings.value(SER_PERFSTATS_HIDDEN, "").toString();
     perfStatsNames = settings.value(SER_PERFSTATS_NAMES, "").toString();
     packetSize = settings.value(SER_PACKETSIZE, 0).toInt();
     swapMouseButtons = settings.value(SER_SWAPMOUSEBUTTONS, false).toBool();

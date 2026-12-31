@@ -1,11 +1,10 @@
 #include "overlaystatsbar.h"
 #include "perfstatscatalog.h"
 #ifdef MOONLIGHT_VIEWER_STATS
-#include "viewer/statsstrip.h"
 #include "viewer/viewerconsole.h"
+#endif
 #include <QFontDatabase>
 #include <QGuiApplication>
-#endif
 
 #include <QDateTime>
 #include <QFontMetrics>
@@ -148,7 +147,8 @@ PerfStatsBarConfig PerfStatsBarConfig::fromPreferences(const StreamingPreference
     config.fontPixels = viewer.fontPixels();
     config.fieldGap = viewer.gapPixels();
     config.transparency = viewer.transparency();
-    config.fixedStrip = config.compact && config.layout == QLatin1String("horizontal");
+    config.hdrBoost = viewer.hdrBoost();
+    config.hdrNits = viewer.hdrNits();
 #endif
     return config;
 }
@@ -162,12 +162,37 @@ OverlayStatsBar::OverlayStatsBar(QWindow* parent, OverlayWindowMode windowMode)
     fmt.setAlphaBufferSize(8);
     setFormat(fmt);
 
+    // Keep the viewer's typefaces, but measure them in the same layout
+    // pass that places the upstream moon, grouped labels, and icons.
     m_ValueFont = QGuiApplication::font();
-    m_ValueFont.setPixelSize(16);
-    m_ValueFont.setWeight(QFont::Normal);
     m_SecondaryFont = m_ValueFont;
-    m_SecondaryFont.setPixelSize(14);
+    m_ValueFont.setPixelSize(16);
     m_ValueFont.setWeight(QFont::DemiBold);
+    m_SecondaryFont.setPixelSize(14);
+    m_UnitFont = m_SecondaryFont;
+#if defined(MOONLIGHT_VIEWER_STATS) || defined(MOONLIGHT_HDR_OVERLAY)
+    static const QString family = [] {
+        const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/data/ModeSeven.ttf"));
+        return id < 0 ? QString() : QFontDatabase::applicationFontFamilies(id).value(0);
+    }();
+    if (!family.isEmpty())
+        m_ValueFont.setFamily(family);
+    m_ValueFont.setPixelSize(17);
+    m_ValueFont.setWeight(QFont::Normal);
+    m_SecondaryFont.setFamilies({ QStringLiteral("方正粗圆_GBK"), QStringLiteral("FZCuYuan-M03"),
+                                  QStringLiteral("YouYuan"), QStringLiteral("Microsoft YaHei UI"),
+                                  QStringLiteral("Arial Rounded MT Bold") });
+    m_SecondaryFont.setPixelSize(17);
+    m_UnitFont.setFamilies({ QStringLiteral("Arial Rounded MT Bold"),
+                             QStringLiteral("Segoe UI Semibold") });
+    m_UnitFont.setPixelSize(15);
+    for (auto* font : { &m_ValueFont, &m_SecondaryFont, &m_UnitFont }) {
+        font->setHintingPreference(QFont::PreferNoHinting);
+        font->setStyleStrategy(QFont::PreferAntialias);
+    }
+#endif
+    m_BoldFont = m_ValueFont;
+    m_BoldFont.setBold(true);
     connect(this, &QWindow::screenChanged, this, &OverlayStatsBar::relayout);
 }
 
@@ -217,8 +242,8 @@ void OverlayStatsBar::updateGeometry(int parentX, int parentY, int parentW, int 
     if (m_ParentX == parentX && m_ParentY == parentY && m_ParentW == parentW &&
         m_ParentH == parentH && m_NativeBounds == nativeBounds)
         return;
-#if defined(MOONLIGHT_VIEWER_STATS) && defined(Q_OS_WIN32)
-    if (displayingStats() && m_Config.fixedStrip && nativeBounds.isValid() &&
+#ifdef MOONLIGHT_HDR_OVERLAY
+    if (displayingStats() && m_ActiveHdrNits > 0 && nativeBounds.isValid() &&
         nativeBounds.size() == m_NativeBounds.size() &&
         m_Surface.moveTo(nativeBounds.topLeft() + m_NativeAnchor)) {
         m_ParentX = parentX;
@@ -232,7 +257,8 @@ void OverlayStatsBar::updateGeometry(int parentX, int parentY, int parentW, int 
     const bool samePixels = m_NativeBounds.size() == nativeBounds.size();
     m_NativeBounds = nativeBounds;
     // A pure translation preserves the anchor and all text metrics.
-    if (isVisible() && samePixels && parentW == m_ParentW && parentH == m_ParentH) {
+    if (isVisible() && samePixels && parentW == m_ParentW && parentH == m_ParentH &&
+        !(m_Config.hdrBoost && m_PaintSample.hdrVideo)) {
         m_ParentX = parentX;
         m_ParentY = parentY;
         const QPoint target = QPoint(parentX, parentY) + m_AnchorOffset;
@@ -262,9 +288,10 @@ void OverlayStatsBar::setDisplayed(bool displayed)
         }
         relayout();
     } else {
-#if defined(MOONLIGHT_VIEWER_STATS) && defined(Q_OS_WIN32)
+#ifdef MOONLIGHT_HDR_OVERLAY
         m_Surface.hide();
 #endif
+        m_ActiveHdrNits = 0;
         m_RepaintPending = false;
         hide();
     }
@@ -419,7 +446,7 @@ QList<OverlayStatsBar::Field> OverlayStatsBar::buildFields() const
         fields.append(field);
     }
 
-    if (m_Config.fixedStrip)
+    if (fields.isEmpty())
         return fields;
     Field moon;
     moon.id = "moon";
@@ -446,17 +473,25 @@ QList<OverlayStatsBar::Field> OverlayStatsBar::buildFields() const
     return fields;
 }
 
+const QFont& OverlayStatsBar::numberFont(const QString& id) const
+{
+    return id == "rtt" || id == "bitrate" || id.endsWith("Ms") ? m_BoldFont : m_ValueFont;
+}
+
 QSize OverlayStatsBar::layoutFields(int availableWidth)
 {
     const int kGap = qBound(8, m_Config.fieldGap, 48);
     const bool vertical = m_Config.layout == "vertical";
-    const QFontMetrics value(m_ValueFont), small(m_SecondaryFont);
+    const QFontMetrics small(m_SecondaryFont), units(m_UnitFont);
+    const auto unitWidth = [&](const QString& text) {
+        return qMax(small.horizontalAdvance(text), units.horizontalAdvance(text));
+    };
     const int limit = qMax(1, availableWidth - 2 * kPadding);
     m_Dividers.clear();
     int columnWidth = 0;
     if (vertical) {
         for (const Field& f : m_Fields)
-            columnWidth = qMax(columnWidth, small.horizontalAdvance(f.unit));
+            columnWidth = qMax(columnWidth, unitWidth(f.unit));
     }
 
     const auto labelLimit = [limit](int fixed) {
@@ -467,11 +502,13 @@ QSize OverlayStatsBar::layoutFields(int availableWidth)
     for (Field& f : m_Fields) {
         const bool metric = paths.contains(f.id);
         const int iconWidth = f.showIcon ? kIcon + 5 : 0;
-        f.valueWidth = (metric ? value : small).horizontalAdvance(f.value);
+        const QFontMetrics value(numberFont(f.id));
+        f.valueWidth = (metric || f.id == "spec" || f.id == "codec" ? value : small)
+                           .horizontalAdvance(f.value);
         int number = f.valueWidth + 2;
         if (metric) {
             // 为常见数值预留固定列宽，避免每次采样时整个条左右跳动。
-            const QString digits = f.id == "rtt" ? "88" : f.group == "frames" ? "88.8" : "88.88";
+            const QString digits = f.id == "rtt" ? "888" : f.group == "frames" ? "888.8" : "88.88";
             number = qMax(number, value.horizontalAdvance(digits));
         }
         // 先为值和单位留出空间，再省略标题。规格和编码格式也必须保留值。
@@ -487,7 +524,7 @@ QSize OverlayStatsBar::layoutFields(int availableWidth)
             if (f.labelWidth > available && !small.elidedText(f.label, Qt::ElideRight, available)
                                                  .contains("FPS", Qt::CaseInsensitive)) {
                 if (vertical)
-                    columnWidth = qMax(columnWidth, small.horizontalAdvance(QStringLiteral("FPS")));
+                    columnWidth = qMax(columnWidth, unitWidth(QStringLiteral("FPS")));
                 else
                     f.unit = QStringLiteral("FPS");
             }
@@ -506,7 +543,7 @@ QSize OverlayStatsBar::layoutFields(int availableWidth)
     int widest = 0;
     for (Field& f : m_Fields) {
         const bool metric = paths.contains(f.id);
-        f.unitWidth = vertical ? columnWidth : small.horizontalAdvance(f.unit);
+        f.unitWidth = vertical ? columnWidth : unitWidth(f.unit);
         const int fixed = f.width + (metric ? f.unitWidth : 0);
         // 窄窗口下首个规格标题也要给月相留位。
         const bool besideMoon = !metric && blocks.size() == 1 && blocks.first().cells.size() == 1;
@@ -636,62 +673,35 @@ QSize OverlayStatsBar::layoutFields(int availableWidth)
     return QSize(width + 2 * kPadding, y + kRow + 6);
 }
 
-#ifdef MOONLIGHT_VIEWER_STATS
-// Reuse the upstream field selection, formatting rules and custom labels.
-// Only the compact horizontal layout uses the fixed-width viewer strip.
-bool OverlayStatsBar::renderStrip()
+#ifdef MOONLIGHT_HDR_OVERLAY
+bool OverlayStatsBar::presentHdr(QSize pixels)
 {
-    QList<StatsStrip::Field> columns;
-    for (const auto& field : m_Fields) {
-        StatsStrip::Field column{ field.id, displayLabel(labelFor(field.id)), field.value,
-                                  field.unit };
-        if (field.id == "spec")
-            column.value = QStringLiteral("%1x%2@%3").arg(m_PaintSample.videoWidth)
-                               .arg(m_PaintSample.videoHeight).arg(m_PaintSample.totalFps, 0, 'f', 0);
-        else if (field.id == "rtt" && m_PaintSample.rttValid)
-            column.unit = QStringLiteral("± %1ms").arg(m_PaintSample.rttVariance);
-        else if (field.id == "enhance")
-            column.label.clear();
-        columns.append(column);
-    }
-    const QRect logical(m_ParentX, m_ParentY, m_ParentW, m_ParentH);
-    QScreen* monitor = QGuiApplication::screenAt(logical.center());
-    if (!monitor)
-        monitor = screen();
-    const qreal ratio = monitor ? monitor->devicePixelRatio() : devicePixelRatio();
-    const QPoint origin = monitor ? monitor->geometry().topLeft() : QPoint();
-    const QRect pixels = m_NativeBounds.isValid()
-                             ? m_NativeBounds
-                             : QRect(origin + (logical.topLeft() - origin) * ratio,
-                                     logical.size() * ratio);
-    static const QString family = []() {
-        const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/data/ModeSeven.ttf"));
-        return id < 0 ? QString() : QFontDatabase::applicationFontFamilies(id).value(0);
-    }();
-    QFont digits;
-    if (!family.isEmpty())
-        digits.setFamily(family);
-    m_Strip = StatsStrip::render(columns, digits, pixels.width(), pixels.height(),
-                                 m_Config.fontPixels, m_Config.fieldGap, m_Config.transparency);
-    if (m_Strip.isNull())
+    // Capture the two layers separately. A text color or luminance threshold
+    // would also brighten the translucent border and flatten colored warnings.
+    if (pixels.isEmpty() || pixels.width() > 16384 || pixels.height() > 4096 ||
+        qint64(pixels.width()) * pixels.height() > 4 * 1024 * 1024)
         return false;
-#ifdef Q_OS_WIN32
-    if (QGuiApplication::platformName() == QStringLiteral("windows")) {
-        const auto anchor = resolveAnchor();
-        const int dx = pixels.width() - m_Strip.width();
-        const int dy = pixels.height() - m_Strip.height();
-        m_NativeAnchor = QPoint(anchor.endsWith('c') ? dx / 2 : anchor.endsWith('r') ? dx : 0,
-                                anchor.startsWith('b') ? dy : 0);
-        if (m_Surface.present(m_Strip, pixels.topLeft() + m_NativeAnchor, m_PaintSample.hdrVideo)) {
-            if (isVisible())
-                hide();
-            m_RepaintPending = false;
-            return true;
-        }
+    QImage background(pixels, QImage::Format_ARGB32_Premultiplied);
+    QImage foreground(pixels, QImage::Format_ARGB32_Premultiplied);
+    if (background.isNull() || foreground.isNull())
+        return false;
+    background.fill(Qt::transparent);
+    foreground.fill(Qt::transparent);
+    {
+        QPainter panel(&background);
+        paintPanel(panel, QSizeF(pixels));
+        QPainter text(&foreground);
+        paintFields(text);
     }
-#endif
-    m_Strip.setDevicePixelRatio(ratio);
-    return false;
+    const auto anchor = resolveAnchor();
+    const int dx = m_NativeBounds.width() - pixels.width();
+    const int dy = m_NativeBounds.height() - pixels.height();
+    m_NativeAnchor = QPoint(anchor.endsWith('c') ? dx / 2 : anchor.endsWith('r') ? dx : 0,
+                            anchor.startsWith('b') ? dy : 0);
+    m_ActiveHdrNits = m_Surface.present(background, foreground,
+                                        m_NativeBounds.topLeft() + m_NativeAnchor,
+                                        m_Config.hdrNits, m_PaintSample.sdrWhiteNits);
+    return m_ActiveHdrNits > 0;
 }
 #endif
 
@@ -700,34 +710,36 @@ void OverlayStatsBar::relayout()
     if (!m_Displayed || !m_HasSample || m_ParentW <= 0 || m_ParentH <= 0)
         return;
     m_Fields = buildFields();
-#ifdef MOONLIGHT_VIEWER_STATS
-    m_Strip = {};
-    if (m_Config.fixedStrip && !m_Fields.isEmpty() && renderStrip())
-        return;
-#ifdef Q_OS_WIN32
-    m_Surface.hide();
-#endif
+    m_ActiveHdrNits = 0;
     if (m_Fields.isEmpty()) {
+#ifdef MOONLIGHT_HDR_OVERLAY
+        m_Surface.hide();
+#endif
         m_RepaintPending = false;
         hide();
         return;
     }
-#endif
     const qreal dpr = devicePixelRatio();
-    // 极小窗口先按最小可读列宽排版，再整体缩放，避免裁掉尾部指标。
-    qreal scale = qBound(10, m_Config.fontPixels, 24) / 15.0;
-    QSize pixels;
-#ifdef MOONLIGHT_VIEWER_STATS
-    if (!m_Strip.isNull()) {
-        pixels = m_Strip.size();
-        scale = dpr / m_Strip.devicePixelRatio();
-    } else
-#endif
-    {
-        pixels = layoutFields(qMax(240, qFloor(m_ParentW * dpr / scale)));
+    const QSize available = m_NativeBounds.isValid()
+                                ? m_NativeBounds.size()
+                                : QSize(qFloor(m_ParentW * dpr), qFloor(m_ParentH * dpr));
+    const qreal scale = qBound(10, m_Config.fontPixels, 24) / 15.0;
+    const QSize pixels = layoutFields(qMax(240, qFloor(available.width() / scale)));
+    m_ContentScale = qMin(scale, qMin(qreal(available.width()) / pixels.width(),
+                                      qreal(available.height()) / pixels.height()));
+#ifdef MOONLIGHT_HDR_OVERLAY
+    if (m_Config.hdrBoost && m_PaintSample.hasVideo && m_PaintSample.hdrVideo &&
+        m_NativeBounds.isValid() && QGuiApplication::platformName() == QStringLiteral("windows") &&
+        presentHdr(QSize(qMin(available.width(), qCeil(pixels.width() * m_ContentScale)),
+                         qMin(available.height(), qCeil(pixels.height() * m_ContentScale))))) {
+        if (isVisible())
+            hide();
+        m_RepaintPending = false;
+        return;
     }
-    m_ContentScale =
-        qMin(scale, qMin(m_ParentW * dpr / pixels.width(), m_ParentH * dpr / pixels.height()));
+    // SDR streams, disabled boost, and unsupported outputs use the Qt path.
+    m_Surface.hide();
+#endif
     const int winW = qMin(m_ParentW, qCeil(pixels.width() * m_ContentScale / dpr));
     const int winH = qMin(m_ParentH, qCeil(pixels.height() * m_ContentScale / dpr));
     const QString anchor = resolveAnchor();
@@ -737,7 +749,6 @@ void OverlayStatsBar::relayout()
                                                    : 0,
                             anchor.startsWith('b') ? m_ParentH - winH : 0);
     setGeometry(QRect(QPoint(m_ParentX, m_ParentY) + m_AnchorOffset, QSize(winW, winH)));
-    // SDL must keep pumping Qt events until paintOverlay consumes this update.
     m_RepaintPending = true;
     update();
     if (!isVisible()) {
@@ -762,19 +773,18 @@ void OverlayStatsBar::paintOverlay(QPainter& painter)
     painter.setCompositionMode(QPainter::CompositionMode_Source);
     painter.fillRect(0, 0, width(), height(), Qt::transparent);
     painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-#ifdef MOONLIGHT_VIEWER_STATS
-    if (!m_Strip.isNull()) {
-        painter.drawImage(QPointF(), m_Strip);
-        painter.restore();
-        return;
-    }
-#endif
-
-    painter.setRenderHint(QPainter::Antialiasing);
     const qreal dpr = devicePixelRatio();
-    // 字号与间距用物理像素，避免 Retina 等高 DPI 屏幕二次放大。
     painter.scale(1 / dpr, 1 / dpr);
-    const qreal w = width() * dpr, h = height() * dpr;
+    paintPanel(painter, QSizeF(width() * dpr, height() * dpr));
+    paintFields(painter);
+    painter.restore();
+}
+
+void OverlayStatsBar::paintPanel(QPainter& painter, QSizeF pixels) const
+{
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    const qreal w = pixels.width(), h = pixels.height();
     const QString anchor = resolveAnchor();
     const bool top = anchor.startsWith('t');
     const int radius = 15;
@@ -793,8 +803,16 @@ void OverlayStatsBar::paintOverlay(QPainter& painter)
     for (const QLine& line : m_Dividers)
         painter.drawLine(line);
 
+    painter.restore();
+}
+
+void OverlayStatsBar::paintFields(QPainter& painter) const
+{
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setRenderHint(QPainter::TextAntialiasing);
+    painter.scale(m_ContentScale, m_ContentScale);
     const bool vertical = m_Config.layout == "vertical";
-    const QFontMetrics small(m_SecondaryFont);
     for (const Field& f : m_Fields) {
         QRect r = f.rect;
         if (f.id == "moon") {
@@ -805,11 +823,16 @@ void OverlayStatsBar::paintOverlay(QPainter& painter)
         painter.setFont(m_SecondaryFont);
         if (!paths.contains(f.id)) {
             painter.setPen(f.color);
-            const QString text = f.label.isEmpty() ? f.value : f.label + " " + f.value;
+            if (f.id == "spec" || f.id == "codec") {
+                if (!f.label.isEmpty() && f.labelWidth > 0) {
+                    painter.drawText(r, Qt::AlignVCenter | Qt::AlignLeft, f.label);
+                    r.adjust(f.labelWidth, 0, 0, 0);
+                }
+                painter.setFont(m_ValueFont);
+            }
+            const QFontMetrics metrics(painter.font());
             painter.drawText(r, Qt::AlignVCenter | Qt::AlignLeft,
-                             small.horizontalAdvance(text) <= r.width()
-                                 ? text
-                                 : small.elidedText(text, Qt::ElideRight, r.width()));
+                             metrics.elidedText(f.value, Qt::ElideRight, qMax(0, r.width())));
             continue;
         }
         const QColor secondary = f.color == textColor ? muted : f.color;
@@ -823,14 +846,16 @@ void OverlayStatsBar::paintOverlay(QPainter& painter)
         }
         const QRect unit(r.right() - f.unitWidth + 1, r.top(), f.unitWidth, r.height());
         painter.setPen(f.color == textColor || f.color == mint ? muted : f.color);
+        painter.setFont(m_UnitFont);
         painter.drawText(unit, Qt::AlignVCenter | Qt::AlignLeft, f.unit);
+        painter.setFont(m_SecondaryFont);
         r.setRight(unit.left() - 6);
         if (!f.label.isEmpty() && f.labelRows > 0) {
             const int available = qMax(0, r.width() - f.valueWidth - 5);
             painter.drawText(QRect(r.topLeft(), QSize(available, r.height() * f.labelRows)),
                              Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, f.label);
         }
-        painter.setFont(m_ValueFont);
+        painter.setFont(numberFont(f.id));
         painter.setPen(f.color);
         painter.drawText(r, Qt::AlignVCenter | Qt::AlignRight, f.value);
     }

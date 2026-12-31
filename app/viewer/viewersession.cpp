@@ -1,4 +1,5 @@
 #include "streaming/session.h"
+#include "streaming/video/overlaystatsbar.h"
 #include "streaming/clipboardhelperclient.h"
 #include "viewerconsole.h"
 #include "viewerinput.h"
@@ -221,6 +222,7 @@ void Session::publishViewerState()
           { "top", m_ViewerPinned },
           { "fullscreen", isStreamingWindowFullscreen() },
           { "stats", m_PerfStatsBarRequested.load() },
+          { "hdrActiveNits", m_PerfStatsBar ? m_PerfStatsBar->activeHdrNits() : 0 },
           { "count", m_ViewerDisplayCount },
           { "last", 0 },
           { "detection", m_ViewerDetection },

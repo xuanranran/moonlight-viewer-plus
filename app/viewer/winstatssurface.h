@@ -4,14 +4,15 @@
 #include <QPoint>
 #include <memory>
 
-// The image is supplied in physical pixels. Each stream (and each settings
-// preview) owns one presentation surface and releases it on the GUI thread.
+// Only used for HDR streams on Windows. The standard Qt window presents SDR.
 class WinStatsSurface final
 {
 public:
     WinStatsSurface();
     ~WinStatsSurface();
-    bool present(const QImage& image, QPoint origin, bool hdr);
+    // Returns the applied target in nits, or 0 when Qt should present SDR.
+    int present(const QImage& panel, const QImage& foreground, QPoint origin, int targetNits,
+                float sdrWhiteNits);
     bool moveTo(QPoint origin);
     void hide();
 

@@ -63,6 +63,8 @@ public:
     int fontPixels() const { return m_Font; }
     int gapPixels() const { return m_Gap; }
     int transparency() const { return m_Transparency; }
+    bool hdrBoost() const { return m_HdrBoost; }
+    int hdrNits() const { return m_HdrNits; }
     void setAutoWatch(bool value);
     void setEnabled(bool value);
     void setDelay(int seconds);
@@ -122,6 +124,8 @@ private:
     int m_Port = 18797;
     bool m_Auto = true, m_Enabled = false, m_Joining = false, m_AckOK = false;
     int m_Delay = 10, m_Font = 15, m_Gap = 24, m_Transparency = 7;
+    bool m_HdrBoost = true;
+    int m_HdrNits = 480;
     QJsonObject m_Window, m_Command, m_Sample;
     QElapsedTimer m_Received;
     QQueue<QString> m_Seen;
