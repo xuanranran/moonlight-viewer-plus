@@ -164,6 +164,13 @@ jobs:
           $test = (Get-ChildItem -Filter 'overlay_stats_bar.exe' -Recurse -File | Select-Object -First 1).FullName
           if (!$test) { throw 'Test binary not found' }
           $env:PATH = "$env:QT_ROOT_DIR\bin;$env:PATH"
+          # The offscreen plugin doesn't use the Windows system font catalog.
+          # Provide the client fonts so snapshots include the numeric glyphs.
+          $fonts = Join-Path $env:RUNNER_TEMP 'stats-check\fonts'
+          New-Item -ItemType Directory -Path $fonts -Force | Out-Null
+          Copy-Item "$env:GITHUB_WORKSPACE\app\res\fonts\*.ttf" -Destination $fonts
+          $env:QT_QPA_FONTDIR = $fonts
+          if (!(Test-Path -LiteralPath "$fonts\Manrope-Regular.ttf")) { throw 'Missing test font' }
           & $test -o stats-report.txt,txt -v1
           $code = $LASTEXITCODE
           if (Test-Path -LiteralPath 'stats-report.txt') {
