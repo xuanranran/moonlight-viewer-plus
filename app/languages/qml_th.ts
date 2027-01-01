@@ -1150,13 +1150,23 @@
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disable remote direct connection</source>
-            <translation>ปิดการเชื่อมต่อโดยตรงจากระยะไกล</translation>
+            <source>Remove remote connection</source>
+            <translation>ลบการเชื่อมต่อระยะไกล</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disabled on this device. An active stream keeps its connection until it ends. To revoke this device's access on the host, remove its authorization in Sunshine.</source>
-            <translation>ปิดใช้งานบนอุปกรณ์นี้แล้ว สตรีมที่กำลังทำงานจะคงการเชื่อมต่อไว้จนกว่าจะสิ้นสุด หากต้องการเพิกถอนสิทธิ์เข้าถึงของอุปกรณ์นี้บนโฮสต์ ให้ลบการอนุญาตของอุปกรณ์นี้ใน Sunshine</translation>
+            <source>Remote connection removed. Any active stream will continue until it ends.</source>
+            <translation>ลบการเชื่อมต่อระยะไกลแล้ว การสตรีมปัจจุบันจะดำเนินต่อไปจนกว่าจะจบ</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Check that Sunshine still allows remote access for this device.</source>
+            <translation>ตรวจสอบว่า Sunshine ยังอนุญาตให้อุปกรณ์นี้เข้าถึงจากระยะไกลหรือไม่</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Remove the saved credentials for %1 from this device? LAN pairing and authorization on the PC will remain. You will need a new invitation to reconnect remotely.</source>
+            <translation>ลบข้อมูลรับรองของ “%1” ที่บันทึกไว้ในอุปกรณ์นี้หรือไม่ การจับคู่ผ่าน LAN และสิทธิ์บนพีซีจะยังคงอยู่ หากต้องการเชื่อมต่อระยะไกลอีกครั้งจะต้องใช้คำเชิญใหม่</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -3344,6 +3354,16 @@
             <location filename="../gui/PcView.qml"></location>
             <source>Retry direct connection</source>
             <translation>ลองเชื่อมต่อโดยตรงอีกครั้ง</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Retrying in the background</source>
+            <translation>กำลังลองใหม่ในเบื้องหลัง</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Check remote access</source>
+            <translation>ตรวจสอบสิทธิ์การเข้าถึง</translation>
         </message>
         <message>
             <location filename="../gui/PcView.qml"></location>
@@ -5617,8 +5637,8 @@
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
-            <source>Update available for Moonlight: Version %1</source>
-            <translation>มีการอัปเดตสำหรับ Moonlight: เวอร์ชัน %1</translation>
+            <source>Skipped version %1</source>
+            <translation>ข้ามเวอร์ชัน %1 แล้ว</translation>
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
@@ -5765,6 +5785,49 @@
             <location filename="../gui/TrayIcon.qml"></location>
             <source>Exit Moonlight</source>
             <translation>ออกจาก Moonlight</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateDialog</name>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>New version available</source>
+            <translation>มีเวอร์ชันใหม่</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Release notes</source>
+            <translation>บันทึกการอัปเดต</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Skip this version</source>
+            <translation>ข้ามเวอร์ชันนี้</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Cancel download</source>
+            <translation>ยกเลิกการดาวน์โหลด</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Later</source>
+            <translation>ภายหลัง</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Update and restart</source>
+            <translation>อัปเดตและเริ่มใหม่</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Browser download</source>
+            <translation>ดาวน์โหลดผ่านเบราว์เซอร์</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Could not save your choice. Try again.</source>
+            <translation>บันทึกตัวเลือกไม่ได้ โปรดลองอีกครั้ง</translation>
         </message>
     </context>
 </TS>

@@ -1,5 +1,6 @@
 #include "audio/systemvolume.h"
 #include "session.h"
+#include "backend/streamlock.h"
 #include "videocallbacks.h"
 #include "video/perfstatscatalog.h"
 #include "video/overlaystatsbar.h"
@@ -1340,6 +1341,7 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences* prefere
 {
     QReadLocker hostLock(&computer->lock);
     m_SessionHost = *computer;
+    m_StreamLock = new StreamLock(computer->uuid, computer->name, this);
 #ifdef HAVE_EASYTIER
     if (!computer->easyTierAddress.isNull() && computer->activeAddress == computer->easyTierAddress)
         m_DirectRoute = EasyTier::current({ computer->uuid, computer->serverCert });
@@ -1501,6 +1503,9 @@ void Session::startRemoteUsb(const QString &deviceId)
     NvAddress address;
     uint16_t httpsPort;
     QString uuid;
+#ifdef HAVE_EASYTIER
+    std::shared_ptr<EasyTier::Route> usbRoute;
+#endif
     {
         QReadLocker locker(&m_Computer->lock);
         address = m_Computer->activeAddress;
@@ -1508,6 +1513,17 @@ void Session::startRemoteUsb(const QString &deviceId)
         uuid = m_Computer->uuid;
         config.host = m_Computer->activeAddress.address();
         config.pinnedServerCertificate = m_Computer->serverCert;
+#ifdef HAVE_EASYTIER
+        if (!address.isNull() && address == m_Computer->easyTierAddress) {
+            usbRoute = EasyTier::current({ uuid, config.pinnedServerCertificate });
+            if (!usbRoute || usbRoute->endpoint != address) {
+                locker.unlock();
+                showStreamingToast(tr("The remote direct connection is no longer available."),
+                                   3000);
+                return;
+            }
+        }
+#endif
     }
     config.sslConfiguration = identity->getSslConfig();
 
@@ -1526,13 +1542,28 @@ void Session::startRemoteUsb(const QString &deviceId)
     auto result = std::make_shared<Result>();
     // Capture a connection snapshot, never Session or NvComputer, on the worker.
     auto worker = QThread::create([result, address, httpsPort, uuid,
-                                  certificate = config.pinnedServerCertificate] {
+#ifdef HAVE_EASYTIER
+                                   usbRoute,
+#endif
+                                   certificate = config.pinnedServerCertificate] {
         result->localError = UsbForwardingEnvironment::readinessError(
             UsbForwardingEnvironment::probeServices());
-        if (!result->localError.isEmpty()) return;
+        if (!result->localError.isEmpty())
+            return;
         try {
             NvHTTP http(address, httpsPort, certificate, true, nullptr, uuid);
             result->capability = http.getUsbForwardingCapability();
+#ifdef HAVE_EASYTIER
+            if (usbRoute && result->capability->available) {
+                if (result->capability->port != usbRoute->remoteUsbPort) {
+                    result->localError =
+                        Session::tr("The USB port does not match the remote connection. Check the "
+                                    "USB forwarding port in Sunshine.");
+                    result->capability.reset();
+                } else
+                    result->capability->port = usbRoute->localUsbPort();
+            }
+#endif
         } catch (const QtNetworkReplyException& error) {
             result->hostUpdateRequired = error.getError() == QNetworkReply::ContentNotFoundError;
         } catch (const std::exception&) {
@@ -1664,8 +1695,22 @@ bool Session::followsScreenResolution() const
     return m_Preferences->followsScreenResolutionForLaunch();
 }
 
+QObject* Session::streamLock() const
+{
+    return m_StreamLock;
+}
+
+void Session::inheritStreamApproval(const StreamLock& source)
+{
+    m_StreamLock->inheritApproval(source);
+}
+
 bool Session::initialize(QQuickWindow* qtWindow, const QSize& decoderLimit)
 {
+    if (!m_StreamLock->authorized()) {
+        emit displayLaunchError(tr("The stream lock changed. Start the stream again."));
+        return false;
+    }
     m_QtWindow = qtWindow;
 #ifdef Q_OS_WIN32
     // Capture this on the Qt thread. The launch request is assembled later on
@@ -4916,6 +4961,19 @@ bool Session::startConnectionAsync(const ReconnectBudget* budget)
     if (budget && budget->stopped()) {
         return false;
     }
+#ifdef HAVE_EASYTIER
+    if (hostConnectionInfo.usesEasyTier) {
+        const bool current = m_DirectRoute &&
+                             m_DirectRoute->endpoint == hostConnectionInfo.address &&
+                             m_DirectRoute->running();
+        rtspSessionUrl = current ? m_DirectRoute->localRtspUrl(rtspSessionUrl) : QString();
+        if (rtspSessionUrl.isEmpty()) {
+            if (!budget)
+                emit displayLaunchError(tr("The remote direct connection is no longer available."));
+            return false;
+        }
+    }
+#endif
     prepareServerInformation(hostConnectionInfo, rtspSessionUrl, &preparedHostInfo);
 
     if (m_Preferences->packetSize != 0) {
@@ -5040,6 +5098,16 @@ void Session::setShouldExit(bool quitHostApp)
 
 void Session::start()
 {
+    // Startup warnings can leave a gap after initialize(). Another instance
+    // may have changed this host's password while they were displayed.
+    if (!m_StreamLock->authorized()) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        emit displayLaunchError(tr("The stream lock changed. Start the stream again."));
+        emit sessionFinished(0);
+        emit readyForDeletion();
+        return;
+    }
+
     // Wait for any old session to finish cleanup
     s_ActiveSessionSemaphore.acquire();
 

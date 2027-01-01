@@ -1099,8 +1099,8 @@
         <name>DirectConnectionDialog</name>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Another PC is using the same direct connection ports. End its stream and disable remote direct connections in its PC menu, then retry here.</source>
-            <translation>另一台電腦正在使用相同的直連連接埠。請結束那台電腦的串流，在其主機選單中關閉異地直連，再重試連線至這台電腦。</translation>
+            <source>Could not reserve local ports for the remote connection. Please try again.</source>
+            <translation>無法為遠端連線分配本機連接埠，請稍後重試。</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -1110,17 +1110,17 @@
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Authorized. The PC is reachable at another address, so the remote direct connection is on standby.</source>
-            <translation>已授權，目前透過其他位址連線，異地直連待命中。</translation>
+            <translation>遠端連線已啟用，目前透過其他位址連線。</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Authorized. Using the local network now. Moonlight will try a direct connection when other addresses are unreachable.</source>
-            <translation>已授權，目前使用區域網路連線。其他位址無法連線時，Moonlight 會嘗試異地直連。</translation>
+            <translation>遠端連線已啟用，目前使用區域網路。其他位址無法連線時，Moonlight 會自動嘗試遠端連線。</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Both devices may be behind strict NATs, which can prevent a direct connection.</source>
-            <translation>兩端可能都處於嚴格 NAT 之後，這可能無法建立直連。</translation>
+            <translation>兩端的 NAT 限制可能導致無法建立遠端連線。</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -1130,7 +1130,7 @@
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Checking the host addresses and trying a remote direct connection.</source>
-            <translation>正在檢查主機位址並嘗試異地直連。</translation>
+            <translation>正在檢查主機位址並嘗試遠端連線…</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -1140,17 +1140,17 @@
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Connect to the same network as this PC to enable remote direct connections.</source>
-            <translation>請連上與這台電腦相同的區域網路，再啟用異地直連。</translation>
+            <translation>請連上與這台電腦相同的區域網路，再啟用遠端連線。</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Connected through the remote direct connection.</source>
-            <translation>目前正透過異地直連存取這台電腦。</translation>
+            <translation>遠端連線已就緒。</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Could not refresh the host's remote connection information. The existing authorization is still kept. Try again on the same network.</source>
-            <translation>無法更新主機的異地連線資訊。現有授權仍會保留。請在同一個區域網路內重試。</translation>
+            <translation>無法更新主機的遠端連線資訊。已保留現有授權，請在同一個區域網路內重試。</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -1159,23 +1159,33 @@
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disable remote direct connection</source>
-            <translation>關閉異地直連</translation>
+            <source>Remove remote connection</source>
+            <translation>移除遠端連線</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disabled on this device. An active stream keeps its connection until it ends. To revoke this device's access on the host, remove its authorization in Sunshine.</source>
-            <translation>本機已關閉異地直連。進行中的串流會保持連線直到結束。如要在主機端撤銷授權，請在 Sunshine 中移除此裝置的授權。</translation>
+            <source>Remote connection removed. Any active stream will continue until it ends.</source>
+            <translation>已移除遠端連線，目前的串流可繼續使用。</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Check that Sunshine still allows remote access for this device.</source>
+            <translation>請確認 Sunshine 仍允許此裝置遠端連線。</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Remove the saved credentials for %1 from this device? LAN pairing and authorization on the PC will remain. You will need a new invitation to reconnect remotely.</source>
+            <translation>移除本機儲存的「%1」遠端連線憑證嗎？區域網路配對和主機端授權會保留。再次遠端連線需要重新取得邀請。</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Remote direct connection</source>
-            <translation>異地直連</translation>
+            <translation>遠端連線</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Remote direct connections are off. Enable remote access in Sunshine on this PC, then request access here.</source>
-            <translation>異地直連已關閉。請先在這台電腦的 Sunshine 中啟用遠端存取，再於此處申請授權。</translation>
+            <translation>遠端連線已關閉。請先在這台電腦的 Sunshine 中啟用遠端連線，再於此處申請授權。</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -1190,12 +1200,12 @@
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Retry connection</source>
-            <translation>重試連線</translation>
+            <translation>重試</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Retry discovery</source>
-            <translation>重試探索</translation>
+            <translation>重新探測</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -1216,6 +1226,21 @@
             <location filename="../gui/DirectConnectionDialog.qml"></location>
             <source>Waiting for Sunshine. Keep both devices on the same network.</source>
             <translation>正在等候 Sunshine 回應。請讓兩台裝置保持連接至同一個區域網路。</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Use a remote invitation from Sunshine to enable access on this device.</source>
+            <translation>使用 Sunshine 產生的遠端邀請，在這台裝置上開通遠端連線。</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Remote access was revoked on the PC. Request a new invitation to reconnect.</source>
+            <translation>主機已撤銷遠端授權。請取得新邀請後重新連線。</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Use invitation link</source>
+            <translation>使用邀請連結</translation>
         </message>
     </context>
     <context>
@@ -3099,6 +3124,11 @@
         <name>PcView</name>
         <message>
             <location filename="../gui/PcView.qml"></location>
+            <source>Stream lock</source>
+            <translation>串流鎖</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
             <source>Pipw images (*.avif *.gif *.bmp)</source>
             <translation>Pipw 圖片 (*.avif *.gif *.bmp)</translation>
         </message>
@@ -3365,17 +3395,42 @@
         <message>
             <location filename="../gui/PcView.qml"></location>
             <source>Remote direct connection</source>
-            <translation>異地直連</translation>
+            <translation>遠端連線</translation>
         </message>
         <message>
             <location filename="../gui/PcView.qml"></location>
             <source>Retry direct connection</source>
-            <translation>立即重試直連</translation>
+            <translation>重新探測</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Retrying in the background</source>
+            <translation>正在背景重試</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Check remote access</source>
+            <translation>請檢查遠端授權</translation>
         </message>
         <message>
             <location filename="../gui/PcView.qml"></location>
             <source>Trying remote direct connection…</source>
-            <translation>正在嘗試異地直連…</translation>
+            <translation>正在嘗試遠端連線…</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Remote connection ready</source>
+            <translation>遠端連線已就緒</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Remote access is enabled</source>
+            <translation>遠端連線已啟用</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Stream quality test</source>
+            <translation>串流品質檢測</translation>
         </message>
     </context>
     <context>
@@ -4353,6 +4408,11 @@
         <name>Session</name>
         <message>
             <location filename="../streaming/session.cpp"></location>
+            <source>The stream lock changed. Start the stream again.</source>
+            <translation>串流鎖已變更，請重新開始串流。</translation>
+        </message>
+        <message>
+            <location filename="../streaming/session.cpp"></location>
             <source>Another application is running on the host. Quit it before starting this one.</source>
             <translation>主機正在執行其他應用程式。請先結束該程式，再啟動此應用程式。</translation>
         </message>
@@ -4525,6 +4585,11 @@
             <location filename="../streaming/session.cpp"></location>
             <source>Update Sunshine to use automatic USB forwarding setup.</source>
             <translation>請更新 Sunshine 以自動設定 USB 轉發。</translation>
+        </message>
+        <message>
+            <location filename="../streaming/session.cpp"></location>
+            <source>The USB port does not match the remote connection. Check the USB forwarding port in Sunshine.</source>
+            <translation>USB 連接埠與遠端連線設定不一致，請檢查 Sunshine 的 USB 轉送連接埠。</translation>
         </message>
         <message>
             <location filename="../streaming/session.cpp"></location>
@@ -4779,12 +4844,12 @@
         <message>
             <location filename="../streaming/session.cpp"></location>
             <source>Streaming over the remote direct connection.</source>
-            <translation>正在透過異地直連串流。</translation>
+            <translation>正在透過遠端連線串流。</translation>
         </message>
         <message>
             <location filename="../streaming/session.cpp"></location>
             <source>The remote direct connection is no longer available.</source>
-            <translation>異地直連已無法使用。</translation>
+            <translation>遠端連線已無法使用。</translation>
         </message>
         <message>
             <source>Remote input is disabled in view-only mode.</source>
@@ -5667,6 +5732,505 @@
         </message>
     </context>
     <context>
+        <name>RemoteInvitationDialog</name>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>In Sunshine, open Remote Connection and copy the invitation link. Only use a link from a PC you trust.</source>
+            <translation>在 Sunshine 面板開啟「遠端連線」，複製邀請連結。請只使用來自可信任主機的邀請。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>The clipboard contains no text.</source>
+            <translation>剪貼簿中沒有邀請文字。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Invalid invitation. Copy the entire link from Sunshine.</source>
+            <translation>邀請無效，請從 Sunshine 複製完整連結。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>This invitation is for a different PC.</source>
+            <translation>這份邀請來自另一台電腦。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>This invitation has expired. Check the time on both devices and create a new invitation.</source>
+            <translation>邀請已過期。請核對兩端時間，然後在主機上重新產生邀請。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Check the date and time on both devices, then try again.</source>
+            <translation>請核對兩台裝置的日期和時間後重試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>The remote connection component could not start. Check your installation.</source>
+            <translation>無法啟動遠端連線元件。請檢查安裝是否完整。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Another invitation is still being processed. Please try again shortly.</source>
+            <translation>上一次邀請仍在處理中，請稍後重試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Could not reserve local ports for the remote connection. Please try again.</source>
+            <translation>無法為遠端連線分配本機連接埠，請稍後重試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Connecting to the remote PC…</source>
+            <translation>正在建立遠端連線…</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Pair with “%1” and enable remote access?</source>
+            <translation>要與「%1」配對並開通遠端連線嗎？</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Connect to the paired PC “%1”?</source>
+            <translation>要連線到已配對的「%1」嗎？</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Enter this PIN in Sunshine on the PC and confirm pairing.</source>
+            <translation>請在電腦的 Sunshine 面板輸入以下 PIN 碼並確認配對。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>The PIN did not match. Try pairing again.</source>
+            <translation>PIN 碼不符，請重新配對。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Check that this code matches the one in Sunshine, then allow this device on the PC.</source>
+            <translation>請在主機的 Sunshine 面板核對以下確認碼，然後允許此裝置。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Enabling remote access…</source>
+            <translation>正在開通遠端連線…</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Pairing is saved. Retry remote access with this invitation?</source>
+            <translation>已保留配對。是否使用目前的邀請重試開通遠端連線？</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Could not save remote access. Check your credential store and try again.</source>
+            <translation>無法儲存遠端授權。請檢查系統憑證儲存區後重試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Pairing is saved, but remote access was not enabled. Request a new invitation.</source>
+            <translation>已配對，但未開通遠端連線。請重新取得邀請後重試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>The PC identity has changed. Verify it with the owner before removing the saved PC and pairing again.</source>
+            <translation>主機身分已變更。請先向主機擁有者核實。確認安全後，移除已儲存的主機並重新配對。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Remote access enabled. Opening the app list…</source>
+            <translation>遠端連線已開通，正在開啟應用程式清單…</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Remote access is saved. Check both networks and try again. No new invitation is needed.</source>
+            <translation>遠端連線已開通，無需重新取得邀請。請檢查兩端網路後重試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Check that the PC is on and both devices are connected, then try again.</source>
+            <translation>請檢查主機電源和兩端網路後重試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Could not reach this PC. Check the connection and request a new invitation.</source>
+            <translation>暫時無法連線到這台主機。請檢查網路並重新取得邀請。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Remote connection</source>
+            <translation>遠端連線</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Remote invitation</source>
+            <translation>遠端邀請</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Invitation link</source>
+            <translation>邀請連結</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Paste</source>
+            <translation>貼上</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Cancel</source>
+            <translation>取消</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Close</source>
+            <translation>關閉</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Connect</source>
+            <translation>連線</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Retry</source>
+            <translation>重試</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>New invitation</source>
+            <translation>使用新邀請</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Paste the invitation link shared by the PC owner.</source>
+            <translation>貼上主機擁有者分享的邀請連結。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Remote connection ready</source>
+            <translation>遠端連線已就緒</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>This PC is already reachable at another address.</source>
+            <translation>已透過其他位址連線到這台電腦。</translation>
+        </message>
+        <message>
+            <location filename="../gui/RemoteInvitationDialog.qml"></location>
+            <source>Checking the remote connection…</source>
+            <translation>正在探測遠端連線…</translation>
+        </message>
+    </context>
+    <context>
+        <name>PartnershipCard</name>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Streaming technology partnerships</source>
+            <translation>串流技術合作</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>AlkaidLab develops streaming hosts, cross-platform clients, and virtual device drivers. We welcome product integration and joint development projects.</source>
+            <translation>AlkaidLab 開發串流主機、跨平台用戶端和虛擬裝置驅動程式。歡迎技術交流、共同研發與商務合作。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Partnerships</source>
+            <translation>合作聯絡</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Explore partnerships</source>
+            <translation>瞭解合作方式</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Partner with AlkaidLab</source>
+            <translation>與 AlkaidLab 合作</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>AlkaidLab is an open-source team based in China working on high-performance remote streaming and real-time interaction. We have helped bring cloud PCs to market and optimized streaming for a range of TVs and phones.</source>
+            <translation>AlkaidLab（瑤光流夢）是專注於高效能遠端串流與即時互動的中國開源團隊。我們曾參與雲端電腦的研發與商業化，也曾為多個品牌的電視和手機最佳化串流體驗。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>When the picture is sharp but controls feel sluggish, we trace each input through host encoding, network transport, client decoding, and rendering to find the bottleneck.</source>
+            <translation>遇到「畫面清晰，操作卻慢半拍」的問題時，我們會從按鍵輸入一路追蹤到畫面顯示，比對主機編碼、跨網傳輸、用戶端解碼和算繪各環節的耗時，找出瓶頸。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Product integration and joint development</source>
+            <translation>產品整合與共同研發</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Audio and video codecs</source>
+            <translation>影音編解碼</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Tune codecs for different GPUs and mobile chips to balance quality, latency, and power use.</source>
+            <translation>針對不同顯示卡和行動晶片調整編解碼效能，兼顧畫質、延遲與耗電量。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Rendering and image enhancement</source>
+            <translation>圖形算繪與畫質增強</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Optimize frame pacing, upscaling, and high refresh rate presentation.</source>
+            <translation>最佳化畫格同步、超解析度和高更新率顯示，減少畫面抖動。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>HDR and color management</source>
+            <translation>HDR 與色彩管理</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Process dynamic metadata, tone mapping, and brightness calibration for different displays.</source>
+            <translation>配合不同螢幕處理動態中繼資料、色調對映和亮度校正。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Virtual displays and drivers</source>
+            <translation>虛擬顯示器與驅動程式開發</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Develop Windows virtual display drivers for GPU capture, multi-display layouts, and dynamic resolution.</source>
+            <translation>開發 Windows 虛擬顯示器驅動程式，支援 GPU 擷取、多螢幕配置和動態解析度。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Touch and input systems</source>
+            <translation>觸控與輸入系統</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Optimize keyboard and mouse input and support precision touchpads, multitouch, and pen pressure and tilt.</source>
+            <translation>改善鍵盤和滑鼠的反應，支援觸控板、多指觸控，以及手寫筆壓力和傾斜偵測。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Controllers and haptics</source>
+            <translation>遊戲控制器與觸覺回饋</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Tune motion aiming and audio-driven haptics to distinguish engine rumble from short impacts.</source>
+            <translation>調校體感瞄準和音訊驅動的觸覺回饋，讓玩家能分辨引擎轟鳴和短促撞擊。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Real-time and spatial audio</source>
+            <translation>即時音訊與空間音訊</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Optimize multichannel audio capture and playback, spatial audio, microphone return, and audio device switching.</source>
+            <translation>最佳化多聲道擷取與播放、空間音訊、麥克風回傳和音訊裝置切換。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Peripheral virtualization and remote collaboration</source>
+            <translation>周邊裝置虛擬化與遠端協作</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Use a local pen tablet to edit remote models and open project files through mapped folders.</source>
+            <translation>使用手邊的繪圖板遠端修改模型，透過資料夾對映直接讀取專案檔案。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Network acceleration and relay partnerships</source>
+            <translation>網路加速與中繼合作</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Foundation Sunshine uses direct P2P connections. Public nodes help devices discover each other without relaying streams. We invite game acceleration providers and carriers to test cross-network connections with us.</source>
+            <translation>Foundation Sunshine 僅支援 P2P 直連，公共節點只協助探索裝置，不會轉送串流資料。歡迎加速器廠商和電信業者共同測試跨網連線。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Real-time transport on poor networks</source>
+            <translation>即時傳輸與不穩定網路最佳化</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Analyze jitter and packet loss and test adaptive bitrate, forward error correction, and frame recovery.</source>
+            <translation>針對抖動與封包遺失，運用自適應位元率、前向錯誤更正和畫格復原減少卡頓。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Route selection and relay scheduling</source>
+            <translation>智慧路徑選擇與中繼調度</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Compare routes across ISPs and evaluate low-latency relays when direct connections fail.</source>
+            <translation>比較不同電信業者的傳輸路徑，評估直連失敗時中繼方案的連線成功率和延遲。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Planning a product or tackling a specific problem? Tell us about your target devices, use case, and what you want to improve.</source>
+            <translation>如果您正在規劃新產品或解決具體問題，歡迎來信聊聊目標裝置、使用情境和希望改善的體驗。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Could not open the website. Visit %1 in your browser.</source>
+            <translation>無法開啟網頁，請在瀏覽器中造訪 %1。</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Contact email</source>
+            <translation>聯絡信箱</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Copied</source>
+            <translation>已複製</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Copy</source>
+            <translation>複製</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Visit website</source>
+            <translation>造訪官網</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>GitHub profile</source>
+            <translation>GitHub 首頁</translation>
+        </message>
+        <message>
+            <location filename="../gui/PartnershipCard.qml"></location>
+            <source>Close</source>
+            <translation>關閉</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamQualityDialog</name>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Stream quality test</source>
+            <translation>串流品質檢測</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>End the active stream before testing.</source>
+            <translation>串流進行中無法執行此檢測。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Wait a few seconds before running another test.</source>
+            <translation>主機剛完成檢測，請稍候幾秒再試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Pair with this PC before testing.</source>
+            <translation>請先與這台電腦配對。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>The connection changed. Test again before applying settings.</source>
+            <translation>連線已變更，請重新檢測後再套用設定。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>This PC does not support the test. Update Foundation Sunshine and try again.</source>
+            <translation>目前的主機不支援串流品質檢測，請更新 Foundation Sunshine 後重試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Could not finish the test. Check the connection and try again.</source>
+            <translation>無法完成網路檢測，請檢查連線後重試。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Poor</source>
+            <translation>較差</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Fair</source>
+            <translation>普通</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Good</source>
+            <translation>良好</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Excellent</source>
+            <translation>優良</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Measuring bandwidth…</source>
+            <translation>正在測量穩定頻寬…</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Measuring response time…</source>
+            <translation>正在測量回應延遲…</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Bandwidth</source>
+            <translation>穩定頻寬</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Response</source>
+            <translation>回應延遲</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Jitter</source>
+            <translation>回應波動</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Recommended: %1 × %2 · %3 FPS · %4 Mbps</source>
+            <translation>穩定建議　%1 × %2 · %3 FPS · %4 Mbps</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>No stable settings to recommend for this connection.</source>
+            <translation>目前連線沒有合適的穩定設定，未變更任何選項。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Includes 35% headroom. Applying saves a fixed resolution, frame rate and bitrate and turns off resolution scaling.</source>
+            <translation>已預留 35% 波動餘裕。套用後會儲存固定的解析度、幀率和位元率，並關閉解析度縮放。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Cancel</source>
+            <translation>取消</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Close</source>
+            <translation>關閉</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Test again</source>
+            <translation>重新檢測</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamQualityDialog.qml"></location>
+            <source>Apply and continue</source>
+            <translation>套用並繼續</translation>
+        </message>
+    </context>
+    <context>
         <name>main</name>
         <message>
             <location filename="../gui/main.qml"></location>
@@ -5690,8 +6254,8 @@
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
-            <source>Update available for Moonlight: Version %1</source>
-            <translation>Moonlight 有可用更新：版本 %1</translation>
+            <source>Skipped version %1</source>
+            <translation>已略過版本 %1</translation>
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
@@ -5838,6 +6402,239 @@
             <location filename="../gui/TrayIcon.qml"></location>
             <source>Exit Moonlight</source>
             <translation>結束 Moonlight</translation>
+        </message>
+        <message>
+            <location filename="../gui/main.qml"></location>
+            <source>Use remote invitation link</source>
+            <translation>使用遠端邀請連結</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateDialog</name>
+        <message>
+            <source>Official update available. Reapply the matching patch after updating.</source>
+            <translation>發現官方新版，更新後需重新安裝對應補丁。</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>New version available</source>
+            <translation>發現新版本</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Release notes</source>
+            <translation>更新說明</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Skip this version</source>
+            <translation>略過此版本</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Cancel download</source>
+            <translation>取消下載</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Later</source>
+            <translation>稍後</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Update and restart</source>
+            <translation>更新並重新啟動</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Browser download</source>
+            <translation>用瀏覽器下載</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Could not save your choice. Try again.</source>
+            <translation>無法儲存你的選擇，請重試。</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamLockDialog</name>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Passwords do not match.</source>
+            <translation>兩次輸入的密碼不一致。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Stream lock disabled.</source>
+            <translation>已關閉串流鎖。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Password changed.</source>
+            <translation>已變更串流密碼。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Stream lock enabled.</source>
+            <translation>已開啟串流鎖。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Incorrect password. Try again.</source>
+            <translation>密碼錯誤，請再試一次。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>The lock changed. Reopen this dialog.</source>
+            <translation>串流鎖已變更，請重新開啟此視窗。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Could not access the local stream lock.</source>
+            <translation>無法讀寫本機串流鎖，請檢查設定檔權限。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Hide password</source>
+            <translation>隱藏密碼</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Show password</source>
+            <translation>顯示密碼</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Back</source>
+            <translation>返回</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>About stream lock</source>
+            <translation>串流鎖說明</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Unlock stream</source>
+            <translation>驗證串流密碼</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Disable stream lock</source>
+            <translation>關閉串流鎖</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Change stream password</source>
+            <translation>變更串流密碼</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Add stream lock</source>
+            <translation>新增串流鎖</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Stream password</source>
+            <translation>串流密碼</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Current password</source>
+            <translation>目前密碼</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>New password</source>
+            <translation>新密碼</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Confirm password</source>
+            <translation>確認密碼</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Streaming will no longer require a password on this device.</source>
+            <translation>關閉後，在本機串流此主機時不需要再輸入密碼。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Only applies to this PC on this device.</source>
+            <translation>僅在本機連線至這台主機時生效。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Disable lock</source>
+            <translation>關閉串流鎖</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Cancel</source>
+            <translation>取消</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Please wait…</source>
+            <translation>請稍候…</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Unlock</source>
+            <translation>解鎖</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Disable</source>
+            <translation>確認關閉</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Save</source>
+            <translation>儲存</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Add</source>
+            <translation>新增</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>When is a password required?</source>
+            <translation>什麼時候需要密碼？</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Starting or resuming a stream requires the password. Automatic reconnections do not.</source>
+            <translation>開始或繼續串流時需要密碼，斷線後自動重新連線時不必再輸入。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>What does it protect?</source>
+            <translation>鎖定範圍</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Only streams to this PC from this client. You can still browse apps. Other devices are unaffected.</source>
+            <translation>只限制本機向這台主機發起串流。仍可瀏覽應用程式清單，不影響其他裝置。</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Forgot your password?</source>
+            <translation>忘記密碼怎麼辦？</translation>
+        </message>
+        <message>
+            <location filename="../gui/StreamLockDialog.qml"></location>
+            <source>Unpair this device on the host. Then pair again using a PIN in Moonlight. Deleting the PC here does not reset the password.</source>
+            <translation>先在主機端解除本裝置的配對，再回到 Moonlight 使用 PIN 碼重新配對。只刪除主機不會重設密碼。</translation>
+        </message>
+    </context>
+    <context>
+        <name>StreamLock</name>
+        <message>
+            <location filename="../backend/streamlock.cpp"></location>
+            <source>Pairing succeeded, but the stream password could not be reset. Close other Moonlight windows and check that you can save settings. Then unpair this device on the host and pair again using a PIN in Moonlight.</source>
+            <translation>配對成功，但無法重設串流密碼。請關閉其他 Moonlight 視窗，確認有設定檔的寫入權限。接著在主機端解除本裝置的配對，再回到 Moonlight 使用 PIN 碼重新配對。</translation>
         </message>
     </context>
     <context>

@@ -1150,13 +1150,23 @@
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disable remote direct connection</source>
-            <translation>ناچالاککردنی پەیوەندی ڕاستەوخۆی دووری</translation>
+            <source>Remove remote connection</source>
+            <translation>سڕینەوەی پەیوەندیی لە دوورەوە</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disabled on this device. An active stream keeps its connection until it ends. To revoke this device's access on the host, remove its authorization in Sunshine.</source>
-            <translation>لەسەر ئەم ئامێرە ناچالاک کراوە. پەخشێکی چالاک پەیوەندییەکەی دەپارێزێت هەتا کۆتایی دێت. بۆ هەڵوەشاندنەوەی دەستگەیشتنی ئەم ئامێرە لەسەر میواندار، ڕێگەپێدانەکەی لە Sunshine لاببە.</translation>
+            <source>Remote connection removed. Any active stream will continue until it ends.</source>
+            <translation>پەیوەندیی لە دوورەوە سڕایەوە. پەخشی ئێستا تا کۆتایی بەردەوام دەبێت.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Check that Sunshine still allows remote access for this device.</source>
+            <translation>بپشکنە ئایا Sunshine هێشتا ڕێگە بە ئەم ئامێرە دەدات لە دوورەوە پەیوەندی بکات.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Remove the saved credentials for %1 from this device? LAN pairing and authorization on the PC will remain. You will need a new invitation to reconnect remotely.</source>
+            <translation>زانیارییە پاشەکەوتکراوەکانی چوونەژوورەوەی «%1» لەم ئامێرە بسڕدرێنەوە؟ جووتکردنی تۆڕی ناوخۆ و مۆڵەتی سەر کۆمپیوتەرەکە دەمێننەوە. بۆ پەیوەندیی دووبارە لە دوورەوە پێویستت بە بانگهێشتێکی نوێیە.</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -3344,6 +3354,16 @@
             <location filename="../gui/PcView.qml"></location>
             <source>Retry direct connection</source>
             <translation>دووبارە هەوڵدانەوەی پەیوەندی ڕاستەوخۆ</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Retrying in the background</source>
+            <translation>لە پاشبنەمادا دووبارە هەوڵ دەداتەوە</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Check remote access</source>
+            <translation>مۆڵەتی پەیوەندی بپشکنە</translation>
         </message>
         <message>
             <location filename="../gui/PcView.qml"></location>
@@ -5617,8 +5637,8 @@
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
-            <source>Update available for Moonlight: Version %1</source>
-            <translation>نوێکردنەوە بەردەستە بۆ Moonlight: وەشانی %1</translation>
+            <source>Skipped version %1</source>
+            <translation>وەشانی %1 پەڕێنرا</translation>
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
@@ -5765,6 +5785,49 @@
             <location filename="../gui/TrayIcon.qml"></location>
             <source>Exit Moonlight</source>
             <translation>دەرچوون لە Moonlight</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateDialog</name>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>New version available</source>
+            <translation>وەشانی نوێ بەردەستە</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Release notes</source>
+            <translation>گۆڕانکارییەکان</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Skip this version</source>
+            <translation>ئەم وەشانە بپەڕێنە</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Cancel download</source>
+            <translation>داگرتن هەڵبوەشێنەوە</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Later</source>
+            <translation>دواتر</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Update and restart</source>
+            <translation>نوێکردنەوە و دەستپێکردنەوە</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Browser download</source>
+            <translation>داگرتن بە وێبگەڕ</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Could not save your choice. Try again.</source>
+            <translation>هەڵبژاردنەکەت پاشەکەوت نەکرا. دووبارە هەوڵ بدەوە.</translation>
         </message>
     </context>
 </TS>

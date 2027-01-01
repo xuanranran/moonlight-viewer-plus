@@ -10,6 +10,7 @@ on:
       - 'scripts/build-viewer.ps1'
       - 'scripts/viewer-patch/**'
       - 'setup-deps.ps1'
+      - 'scripts/stage-easytier.ps1'
   workflow_dispatch:
 
 permissions:
@@ -25,11 +26,11 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 90
     env:
-      CI_VERSION: '6.6.3'
-      VIEWER_REVISION: '7'
-      VIEWER_BASE: 7427aa373947170b9e2879759d6312aa1f2feb16
-      STOCK_EXE_SHA256: 77181eb97dffc64b0485f3d3bb0a4bcf65fda6e8b791fb1cb7780404cb78679c
-      STOCK_SHA256: 001fe834c5a4f73284912399812647c5e730726e6fb0d6a72f5d50e9152f8220
+      CI_VERSION: '6.6.4'
+      VIEWER_REVISION: '8'
+      VIEWER_BASE: d85768a210504e026954992762f61ebd5bbbce49
+      STOCK_EXE_SHA256: 44d66ac7d1a35c9c42253762b89c75ff9ec46ea008bb85cd905df8c03677a0ab
+      STOCK_SHA256: d761a729ba7ab7c5bfc33f88243b17f80b08b0b722af6d9ffd012efb3d0c3309
       LINK: /INCREMENTAL:NO
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +48,35 @@ jobs:
         run: |
           & "$env:QT_ROOT_DIR\bin\lrelease.exe" app/languages/qml_zh_CN.ts app/languages/qml_zh_TW.ts
           if ($LASTEXITCODE) { throw 'Qt translation build failed' }
+      - name: Verify the pinned upstream source
+        shell: pwsh
+        run: |
+          $revision = git rev-parse --verify "$($env:VIEWER_BASE)^{commit}"
+          if ($LASTEXITCODE -or $revision -ne $env:VIEWER_BASE) {
+            throw 'Upstream commit does not match the pinned base'
+          }
+          git merge-base --is-ancestor $env:VIEWER_BASE HEAD
+          if ($LASTEXITCODE) { throw 'Release base is missing from the branch' }
+      - name: Verify stream lock, input state, remote connections and update metadata
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          set "PATH=%QT_ROOT_DIR%\bin;%GITHUB_WORKSPACE%\libs\windows\lib\x64;%GITHUB_WORKSPACE%\scripts;%PATH%"
+          set "INCLUDE=%GITHUB_WORKSPACE%\libs\windows\include;%INCLUDE%"
+          set "CL=/utf-8 /FS"
+          set "QT_FORCE_STDERR_LOGGING=1"
+          for %%T in (keyboard_state stream_lock easytier_protocol update_manifest) do (
+            mkdir "%RUNNER_TEMP%\test-%%T"
+            pushd "%RUNNER_TEMP%\test-%%T"
+            qmake "%GITHUB_WORKSPACE%\tests\%%T\%%T.pro"
+            if errorlevel 1 exit /b 1
+            jom -j4 release
+            if errorlevel 1 exit /b 1
+            release\%%T.exe
+            if errorlevel 1 exit /b 1
+            popd
+          )
       - name: Build portable client
         shell: cmd
         run: |
@@ -177,6 +207,22 @@ jobs:
               Get-Content -LiteralPath 'stats-report.txt' -Encoding utf8
           }
           if ($code -ne 0) { throw "Overlay statistics test exit $code" }
+      - name: Verify release notes, host menus and invitation dialogs
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          QT_QUICK_CONTROLS_STYLE: Basic
+          QT_FORCE_STDERR_LOGGING: '1'
+        run: |
+          $env:QT_QPA_FONTDIR = "$env:RUNNER_TEMP\stats-check\fonts"
+          foreach ($suite in 'context_menu','update_dialog','easytier_dialog') {
+            $report = "$env:RUNNER_TEMP\$suite.txt"
+            & "$env:QT_ROOT_DIR\bin\qmltestrunner.exe" -input "tests\$suite" -o "$report,txt"
+            $result = $LASTEXITCODE
+            if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report }
+            if ($result -ne 0) { throw "Failed QML suite $suite ($result)" }
+          }
       - name: Build viewer HDR overlay verification
         shell: cmd
         run: |

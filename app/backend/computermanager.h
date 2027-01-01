@@ -5,10 +5,7 @@
 #include "settings/compatfetcher.h"
 
 #include <qmdnsengine/server.h>
-#include <qmdnsengine/cache.h>
 #include <qmdnsengine/browser.h>
-#include <qmdnsengine/service.h>
-#include <qmdnsengine/resolver.h>
 
 #include <QThread>
 #include <QReadWriteLock>
@@ -19,6 +16,9 @@
 #include <QWaitCondition>
 
 class ComputerManager;
+class RemoteInvitation;
+class StreamQualityProbe;
+class MdnsServiceWatcher;
 
 class DelayedFlushThread : public QThread
 {
@@ -35,105 +35,6 @@ public:
 
 private:
     ComputerManager* m_ComputerManager;
-};
-
-class MdnsPendingComputer : public QObject
-{
-    Q_OBJECT
-
-public:
-    static constexpr int ResolutionWindowMs = 2000;
-
-    explicit MdnsPendingComputer(const QSharedPointer<QMdnsEngine::Server> server,
-                                 const QMdnsEngine::Service& service)
-        : m_Hostname(service.hostname()),
-          m_Port(service.port()),
-          m_ServerWeak(server),
-          m_Resolver(nullptr)
-    {
-        // Start resolving
-        resolve();
-    }
-
-    virtual ~MdnsPendingComputer()
-    {
-        delete m_Resolver;
-    }
-
-    QString hostname()
-    {
-        return m_Hostname;
-    }
-
-    uint16_t port()
-    {
-        return m_Port;
-    }
-
-private slots:
-    void handleResolvedTimeout()
-    {
-        if (m_Addresses.isEmpty()) {
-            if (m_Retries-- > 0) {
-                // Try again
-                qInfo() << "Resolving" << hostname() << "timed out. Retrying...";
-                resolve();
-            }
-            else {
-                qWarning() << "Giving up on resolving" << hostname() << "after repeated failures";
-                cleanup();
-            }
-        }
-        else {
-            Q_ASSERT(!m_Addresses.isEmpty());
-            emit resolvedHost(this, m_Addresses);
-        }
-    }
-
-    void handleResolvedAddress(const QHostAddress& address)
-    {
-        m_Addresses.push_back(address);
-    }
-
-signals:
-    void resolvedHost(MdnsPendingComputer*,QVector<QHostAddress>&);
-
-private:
-    void cleanup()
-    {
-        // Delete our resolver, so we're guaranteed that nothing is referencing m_Server.
-        delete m_Resolver;
-        m_Resolver = nullptr;
-
-        // Now delete our strong reference that we held on behalf of m_Resolver.
-        // The server may be destroyed after we make this call.
-        m_Server.reset();
-    }
-
-    void resolve()
-    {
-        // Clean up any existing resolver object and server references
-        cleanup();
-
-        // Re-acquire a strong reference if the server still exists.
-        m_Server = m_ServerWeak.toStrongRef();
-        if (!m_Server) {
-            return;
-        }
-
-        m_Resolver = new QMdnsEngine::Resolver(m_Server.data(), m_Hostname);
-        connect(m_Resolver, &QMdnsEngine::Resolver::resolved,
-                this, &MdnsPendingComputer::handleResolvedAddress);
-        QTimer::singleShot(ResolutionWindowMs, this, &MdnsPendingComputer::handleResolvedTimeout);
-    }
-
-    QByteArray m_Hostname;
-    uint16_t m_Port;
-    QWeakPointer<QMdnsEngine::Server> m_ServerWeak;
-    QSharedPointer<QMdnsEngine::Server> m_Server;
-    QMdnsEngine::Resolver* m_Resolver;
-    QVector<QHostAddress> m_Addresses;
-    int m_Retries = 10;
 };
 
 class ComputerPollingEntry
@@ -217,6 +118,8 @@ class ComputerManager : public QObject
     friend class PendingAddTask;
     friend class PendingPairingTask;
     friend class DelayedFlushThread;
+    friend class RemoteInvitation;
+    Q_PROPERTY(bool invitationsSupported READ invitationsSupported CONSTANT)
 
 public:
     explicit ComputerManager(StreamingPreferences* prefs);
@@ -225,18 +128,27 @@ public:
 
     Q_INVOKABLE QVariantMap directConnectionStatus(QString uuid);
     Q_INVOKABLE void retryDirectConnection(QString uuid);
-    Q_INVOKABLE bool setDirectConnectionEnabled(QString uuid, bool enabled);
+    Q_INVOKABLE bool disableDirectConnection(QString uuid, QString generation);
+    bool invitationsSupported() const;
+    Q_INVOKABLE QString startInvitation(const QString& link, const QString& expectedUuid);
+    Q_INVOKABLE void respondToInvitation(bool proceed);
+    Q_INVOKABLE QVariantMap remoteOpenStatus(const QString& uuid);
+    Q_INVOKABLE bool startQualityProbe(const QString& uuid);
+    Q_INVOKABLE void cancelQualityProbe();
+    Q_INVOKABLE bool qualityResultCurrent(const QString& uuid, const QString& token);
     Q_INVOKABLE void startPolling();
 
     Q_INVOKABLE void stopPollingAsync();
 
     Q_INVOKABLE void addNewHostManually(QString address);
+    Q_INVOKABLE QObject* streamLockFor(const QString& uuid);
     Q_INVOKABLE QVariantMap hostAddressStatus(const QString& uuid);
     Q_INVOKABLE QString normalizeHostAddress(const QString& input) const;
     Q_INVOKABLE bool saveHostAddresses(const QString& uuid, quint32 revision,
                                        const QVariantList& manual, const QString& preferred);
 
-    void addNewHost(NvAddress address, bool mdns, NvAddress advertisedIpv6 = {});
+    void addNewHost(NvAddress address, HostRoute::Discovery discovery = {},
+                    QObject* batch = nullptr, int retryMs = 2000);
 
     QString generatePinString();
 
@@ -258,7 +170,10 @@ signals:
     void hostAddressStatusChanged(const QString& uuid);
 
     void pairingCompleted(NvComputer* computer, QString error);
-    void directApproval(QString uuid);
+    void streamLockResetFailed(QString message);
+    void invitationChanged(QString phase, QString detail);
+    void qualityProgress(int received, int total);
+    void qualityFinished(QString error, QVariantMap result);
 
     void computerAddCompleted(QVariant success, QVariant detectedPortBlocking);
 
@@ -269,16 +184,24 @@ private slots:
 
     void handleComputerStateChanged(NvComputer* computer);
 
-    void handleMdnsServiceResolved(MdnsPendingComputer* computer, QVector<QHostAddress>& addresses);
+    void handleMdnsServiceResolved(QObject* batch, quint16 port,
+                                   const QVector<QHostAddress>& addresses,
+                                   const QVector<QHostAddress>& candidates);
 
 private:
+    QVector<NvComputer*> sortedComputersLocked() const;
     void saveHosts();
 
     void saveHost(NvComputer* computer);
 
     void startPollingComputer(NvComputer* computer);
 
+#ifdef HAVE_EASYTIER
+    RemoteInvitation* m_Invitation = nullptr;
+    QString m_InvitingUuid;
+#endif
     StreamingPreferences* m_Prefs;
+    StreamQualityProbe* m_QualityProbe = nullptr;
     int m_PollingRef;
     QReadWriteLock m_Lock;
     QMap<QString, NvComputer*> m_KnownHosts;
@@ -286,7 +209,8 @@ private:
     QHash<QString, NvComputer> m_LastSerializedHosts; // Protected by m_DelayedFlushMutex
     QSharedPointer<QMdnsEngine::Server> m_MdnsServer;
     QMdnsEngine::Browser* m_MdnsBrowser;
-    QVector<MdnsPendingComputer*> m_PendingResolution;
+    QHash<QByteArray, MdnsServiceWatcher*> m_MdnsServices;
+    quint64 m_DiscoverySequence = 0;
     CompatFetcher m_CompatFetcher;
     DelayedFlushThread* m_DelayedFlushThread;
     QMutex m_DelayedFlushMutex; // Lock ordering: Must never be acquired while holding NvComputer lock

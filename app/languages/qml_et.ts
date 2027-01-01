@@ -1150,13 +1150,23 @@
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disable remote direct connection</source>
-            <translation>Keela kaugotseühendus</translation>
+            <source>Remove remote connection</source>
+            <translation>Eemalda kaugühendus</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disabled on this device. An active stream keeps its connection until it ends. To revoke this device's access on the host, remove its authorization in Sunshine.</source>
-            <translation>Selles seadmes keelatud. Aktiivne voog hoiab oma ühenduse, kuni see lõppeb. Selle seadme juurdepääsu tühistamiseks hostis eemalda selle autoriseerimine Sunshine'is.</translation>
+            <source>Remote connection removed. Any active stream will continue until it ends.</source>
+            <translation>Kaugühendus eemaldati. Aktiivne voogedastus jätkub lõpuni.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Check that Sunshine still allows remote access for this device.</source>
+            <translation>Kontrolli, kas Sunshine lubab sellele seadmele endiselt kaugjuurdepääsu.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Remove the saved credentials for %1 from this device? LAN pairing and authorization on the PC will remain. You will need a new invitation to reconnect remotely.</source>
+            <translation>Kas eemaldada sellest seadmest „%1“ salvestatud pääsuandmed? Kohtvõrgu sidumine ja arvutis antud luba jäävad alles. Uue kaugühenduse loomiseks on vaja uut kutset.</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -3344,6 +3354,16 @@
             <location filename="../gui/PcView.qml"></location>
             <source>Retry direct connection</source>
             <translation>Proovi otseühendust uuesti</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Retrying in the background</source>
+            <translation>Proovin taustal uuesti</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Check remote access</source>
+            <translation>Kontrolli kaugjuurdepääsu</translation>
         </message>
         <message>
             <location filename="../gui/PcView.qml"></location>
@@ -5617,8 +5637,8 @@
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
-            <source>Update available for Moonlight: Version %1</source>
-            <translation>Moonlight jaoks on saadaval värskendus: versioon %1</translation>
+            <source>Skipped version %1</source>
+            <translation>Versioon %1 jäeti vahele</translation>
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
@@ -5765,6 +5785,49 @@
             <location filename="../gui/TrayIcon.qml"></location>
             <source>Exit Moonlight</source>
             <translation>Välju Moonlight</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateDialog</name>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>New version available</source>
+            <translation>Saadaval on uus versioon</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Release notes</source>
+            <translation>Muudatused</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Skip this version</source>
+            <translation>Jäta versioon vahele</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Cancel download</source>
+            <translation>Katkesta allalaadimine</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Later</source>
+            <translation>Hiljem</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Update and restart</source>
+            <translation>Uuenda ja taaskäivita</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Browser download</source>
+            <translation>Laadi alla brauseris</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Could not save your choice. Try again.</source>
+            <translation>Valikut ei saanud salvestada. Proovi uuesti.</translation>
         </message>
     </context>
 </TS>

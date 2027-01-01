@@ -1,6 +1,6 @@
 # Viewer+ 源码适配
 
-当前基线为 [Moonlight V+ v6.6.3](https://github.com/qiin2333/moonlight-qt/releases/tag/v6.6.3)。本次构建的源码提交、上游提交、文件树和补丁校验值见同目录的 `source.json`。
+当前基线为 [Moonlight V+ v6.6.4](https://github.com/qiin2333/moonlight-qt/releases/tag/v6.6.4)。本次构建的源码提交、上游提交、文件树和补丁校验值见同目录的 `source.json`。
 
 ## 用户只需要做什么
 
@@ -22,7 +22,7 @@
 
 ```powershell
 $repo = 'D:\src\moonlight-qt'
-$ref = 'v6.6.3'
+$ref = 'v6.6.4'
 python -I .\adapt.py --repo $repo --ref $ref --report .\compatibility.json
 ```
 
@@ -37,14 +37,14 @@ python -I .\adapt.py --repo $repo --ref $ref --prepare D:\src\viewer-next --lrel
 ## 适配版本的开发步骤
 
 1. 核对上游标签、子模块地址、输入 API 和构建脚本。针对报告里变化的文件人工合并。特别留意 `InputStream.c` 是否新增发送入口，以及全屏、重连和结束会话的处理。
-2. 在已审核的独立源码目录中，按目标版本的编译要求准备环境。6.6.3 使用 Qt 6.12.1 MSVC x64、VS 2022 和 Windows SDK。建议用不含空格的编译路径。
-3. 构建时为 `CI_VERSION` 指定真实目标版本。下列示例仅用于 6.6.3。
+2. 在已审核的独立源码目录中，按目标版本的编译要求准备环境。6.6.4 使用 Qt 6.12.1 MSVC x64、VS 2022 和 Windows SDK。建议用不含空格的编译路径。
+3. 构建时为 `CI_VERSION` 指定真实目标版本。下列示例仅用于 6.6.4。
 
 ```powershell
 Set-Location D:\src\viewer-next
 git submodule update --init --recursive
 .\setup-deps.ps1 -Architecture x64
-$env:CI_VERSION='6.6.3'
+$env:CI_VERSION='6.6.4'
 .\scripts\build-viewer.ps1 -QtDir C:\Qt\6.12.1\msvc2022_64
 ```
 

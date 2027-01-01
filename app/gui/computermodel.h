@@ -21,8 +21,14 @@ class ComputerModel : public QAbstractListModel
         HostUuidRole,
         PhysicalDisplayModeRole,
         SupportsPhysicalDisplayModeRole,
+        DirectEnrolledRole,
+        DirectActiveRole,
+        QualityAvailableRole,
+        QualityResultRole,
         DirectConnectingRole,
-        DirectFailuresRole
+        DirectFailuresRole,
+        DirectProbeFailuresRole,
+        CanManageStreamLockRole
     };
 
 public:

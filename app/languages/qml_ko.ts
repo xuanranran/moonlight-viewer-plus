@@ -1150,13 +1150,23 @@
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disable remote direct connection</source>
-            <translation>원격 다이렉트 연결 비활성화</translation>
+            <source>Remove remote connection</source>
+            <translation>원격 연결 삭제</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disabled on this device. An active stream keeps its connection until it ends. To revoke this device's access on the host, remove its authorization in Sunshine.</source>
-            <translation>이 기기에서 비활성화되었습니다. 실행 중인 스트림은 종료될 때까지 연결을 유지합니다. 호스트에서 이 기기의 접근을 취소하려면 Sunshine에서 해당 승인을 제거하십시오.</translation>
+            <source>Remote connection removed. Any active stream will continue until it ends.</source>
+            <translation>원격 연결을 삭제했습니다. 진행 중인 스트리밍은 종료할 때까지 유지됩니다.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Check that Sunshine still allows remote access for this device.</source>
+            <translation>Sunshine에서 이 기기의 원격 연결을 여전히 허용하는지 확인하세요.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Remove the saved credentials for %1 from this device? LAN pairing and authorization on the PC will remain. You will need a new invitation to reconnect remotely.</source>
+            <translation>이 기기에 저장된 ‘%1’의 원격 연결 정보를 삭제할까요? LAN 페어링과 PC의 승인은 유지됩니다. 원격으로 다시 연결하려면 새 초대가 필요합니다.</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -3344,6 +3354,16 @@
             <location filename="../gui/PcView.qml"></location>
             <source>Retry direct connection</source>
             <translation>다이렉트 연결 다시 시도</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Retrying in the background</source>
+            <translation>백그라운드에서 재시도 중</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Check remote access</source>
+            <translation>원격 연결 권한 확인</translation>
         </message>
         <message>
             <location filename="../gui/PcView.qml"></location>
@@ -5617,8 +5637,8 @@
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
-            <source>Update available for Moonlight: Version %1</source>
-            <translation>Moonlight 업데이트 가능: 버전 %1</translation>
+            <source>Skipped version %1</source>
+            <translation>버전 %1을 건너뛰었습니다</translation>
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
@@ -5765,6 +5785,49 @@
             <location filename="../gui/TrayIcon.qml"></location>
             <source>Exit Moonlight</source>
             <translation>Moonlight 종료</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateDialog</name>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>New version available</source>
+            <translation>새 버전이 있습니다</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Release notes</source>
+            <translation>업데이트 내역</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Skip this version</source>
+            <translation>이 버전 건너뛰기</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Cancel download</source>
+            <translation>다운로드 취소</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Later</source>
+            <translation>나중에</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Update and restart</source>
+            <translation>업데이트 후 재시작</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Browser download</source>
+            <translation>브라우저로 다운로드</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Could not save your choice. Try again.</source>
+            <translation>선택을 저장하지 못했습니다. 다시 시도하세요.</translation>
         </message>
     </context>
 </TS>

@@ -1150,13 +1150,23 @@
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disable remote direct connection</source>
-            <translation>Изключване на отдалечената директна връзка</translation>
+            <source>Remove remote connection</source>
+            <translation>Премахване на отдалечена връзка</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disabled on this device. An active stream keeps its connection until it ends. To revoke this device's access on the host, remove its authorization in Sunshine.</source>
-            <translation>Изключено на това устройство. Активното предаване запазва връзката си до приключването си. За да отнемете достъпа на това устройство на хоста, премахнете неговата авторизация в Sunshine.</translation>
+            <source>Remote connection removed. Any active stream will continue until it ends.</source>
+            <translation>Отдалечената връзка е премахната. Текущото предаване ще продължи до края си.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Check that Sunshine still allows remote access for this device.</source>
+            <translation>Проверете дали Sunshine все още разрешава отдалечен достъп на това устройство.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Remove the saved credentials for %1 from this device? LAN pairing and authorization on the PC will remain. You will need a new invitation to reconnect remotely.</source>
+            <translation>Да се премахнат ли запазените данни за достъп до „%1“ от това устройство? Сдвояването в локалната мрежа и разрешението на компютъра ще се запазят. За нова отдалечена връзка ще е нужна нова покана.</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -3344,6 +3354,16 @@
             <location filename="../gui/PcView.qml"></location>
             <source>Retry direct connection</source>
             <translation>Повторен опит за директна връзка</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Retrying in the background</source>
+            <translation>Нов опит на заден план</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Check remote access</source>
+            <translation>Проверете отдалечения достъп</translation>
         </message>
         <message>
             <location filename="../gui/PcView.qml"></location>
@@ -5617,8 +5637,8 @@
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
-            <source>Update available for Moonlight: Version %1</source>
-            <translation>Има нова версия на Moonlight: %1</translation>
+            <source>Skipped version %1</source>
+            <translation>Версия %1 е пропусната</translation>
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
@@ -5765,6 +5785,49 @@
             <location filename="../gui/TrayIcon.qml"></location>
             <source>Exit Moonlight</source>
             <translation>Излезте от Moonlight</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateDialog</name>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>New version available</source>
+            <translation>Има нова версия</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Release notes</source>
+            <translation>Какво е новото</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Skip this version</source>
+            <translation>Пропусни версията</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Cancel download</source>
+            <translation>Отмени изтеглянето</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Later</source>
+            <translation>По-късно</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Update and restart</source>
+            <translation>Обнови и рестартирай</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Browser download</source>
+            <translation>Изтегли през браузъра</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Could not save your choice. Try again.</source>
+            <translation>Изборът не бе запазен. Опитайте отново.</translation>
         </message>
     </context>
 </TS>

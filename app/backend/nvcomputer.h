@@ -5,10 +5,17 @@
 #include "hostphysicaldisplaymode.h"
 
 #include <memory>
+#include <optional>
 #include <QThread>
+#include <QElapsedTimer>
+#include <QHash>
 #include <QReadWriteLock>
 #include <QSettings>
 #include <QRunnable>
+
+namespace EasyTier {
+struct Route;
+}
 
 class CopySafeReadWriteLock : public QReadWriteLock
 {
@@ -98,20 +105,48 @@ public:
     // Ephemeral traits
     ComputerState state;
     PairState pairState;
+    bool canManageStreamLock() const
+    {
+        return !uuid.isEmpty() &&
+               (pairState == PS_PAIRED || (pairState == PS_UNKNOWN && !serverCert.isNull()));
+    }
     NvAddress activeAddress;
     quint32 addressRevision = 0;
     quint32 discoveryRevision = 0;
+    quint64 pathRevision = 0;
+    // An empty list is usable only after a successful fetch on this path.
+    std::optional<quint64> appListRevision;
+    bool appListReady() const { return !appList.isEmpty() || appListRevision == pathRevision; }
+    bool foundationHost = false;
+    QVariantMap quality;
+    QByteArray qualityNetwork;
+    QElapsedTimer qualityAge;
+    std::weak_ptr<EasyTier::Route> qualityRoute;
+    bool qualityAvailable() const
+    {
+        return state == CS_ONLINE && pairState == PS_PAIRED && !serverCert.isNull() &&
+               !activeAddress.isNull() && activeHttpsPort &&
+               (foundationHost || (directEnrolled && easyTierAddress == activeAddress));
+    }
+    bool qualityFresh() const
+    {
+        return qualityAvailable() && qualityAge.isValid() && qualityAge.elapsed() < 30 * 60 * 1000;
+    }
     enum class MergeResult
     {
         Rejected,
         Unchanged,
         Changed
     };
-    MergeResult mergeEndpoint(const NvComputer& incoming, bool mdns);
+    MergeResult mergeEndpoint(const NvComputer& incoming, bool mdns,
+                              const HostRoute::Discovery& discovery = {});
+    bool rememberDiscovery(const NvAddress& endpoint, const HostRoute::Discovery& discovery);
+    quint64 verificationRevisionLocked() const { return m_VerificationRevision; }
+    void clearDirectEnrollmentLocked();
     NvAddress easyTierAddress; // Temporary endpoint owned by the direct-route runtime.
-    QString directApprovalCode;
-    qint64 directApprovalDeadline = 0;
-    bool directCredentialStoreError = false;
+    bool directEnrolled = false;
+    bool directListFailed = false;
+    bool directRevoked = false;
     bool directDiscoveryRefreshError = false;
     quint64 directEnrollmentGeneration = 0;
     bool directRetryRequested = false;
@@ -119,6 +154,13 @@ public:
     bool directRetryWaiting = false;
     bool directConnecting = false; // A direct-route attempt is in progress
     int directFailures = 0;        // Consecutive direct-route attempts without success
+    int directProbeFailures = 0;   // Only attempts with a running local core
+    void recordDirectFailure(bool coreRunning)
+    {
+        ++directFailures;
+        directProbeFailures = coreRunning ? directProbeFailures + 1 : 0;
+    }
+    void resetDirectFailures() { directFailures = directProbeFailures = 0; }
     uint16_t activeHttpsPort;
     int currentGameId;
     QString gfeVersion;
@@ -153,6 +195,10 @@ public:
     static QString getPairname(const QString& uuid);
 
 private:
+    quint64 m_LastDiscoveryV4 = 0;
+    quint64 m_LastDiscoveryV6 = 0;
+    quint64 m_VerificationRevision = 0;
+    QHash<QString, quint64> m_LastVerification;
     bool m_RetiredActiveAddress = false;
     bool updateLocked(const NvComputer& that, bool updateEasyTierAddress);
     uint16_t externalPort;

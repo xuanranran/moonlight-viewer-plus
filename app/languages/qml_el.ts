@@ -1150,13 +1150,23 @@
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disable remote direct connection</source>
-            <translation>Απενεργοποίηση απομακρυσμένης απευθείας σύνδεσης</translation>
+            <source>Remove remote connection</source>
+            <translation>Κατάργηση απομακρυσμένης σύνδεσης</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disabled on this device. An active stream keeps its connection until it ends. To revoke this device's access on the host, remove its authorization in Sunshine.</source>
-            <translation>Απενεργοποιήθηκε σε αυτήν τη συσκευή. Μια ενεργή ροή διατηρεί τη σύνδεσή της μέχρι να ολοκληρωθεί. Για να ανακαλέσετε την πρόσβαση αυτής της συσκευής στον κεντρικό υπολογιστή, αφαιρέστε την εξουσιοδότησή της στο Sunshine.</translation>
+            <source>Remote connection removed. Any active stream will continue until it ends.</source>
+            <translation>Η απομακρυσμένη σύνδεση καταργήθηκε. Η ενεργή ροή θα συνεχιστεί μέχρι να τερματιστεί.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Check that Sunshine still allows remote access for this device.</source>
+            <translation>Ελέγξτε αν το Sunshine εξακολουθεί να επιτρέπει απομακρυσμένη πρόσβαση σε αυτή τη συσκευή.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Remove the saved credentials for %1 from this device? LAN pairing and authorization on the PC will remain. You will need a new invitation to reconnect remotely.</source>
+            <translation>Να αφαιρεθούν τα διαπιστευτήρια για το «%1» από αυτή τη συσκευή; Η σύζευξη LAN και η άδεια στον υπολογιστή διατηρούνται. Θα χρειαστεί νέα πρόσκληση για απομακρυσμένη επανασύνδεση.</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -3344,6 +3354,16 @@
             <location filename="../gui/PcView.qml"></location>
             <source>Retry direct connection</source>
             <translation>Επανάληψη απευθείας σύνδεσης</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Retrying in the background</source>
+            <translation>Νέα προσπάθεια στο παρασκήνιο</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Check remote access</source>
+            <translation>Έλεγχος απομακρυσμένης πρόσβασης</translation>
         </message>
         <message>
             <location filename="../gui/PcView.qml"></location>
@@ -5617,8 +5637,8 @@
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
-            <source>Update available for Moonlight: Version %1</source>
-            <translation>Διαθέσιμη ενημέρωση για το Moonlight: Έκδοση %1</translation>
+            <source>Skipped version %1</source>
+            <translation>Παραλείφθηκε η έκδοση %1</translation>
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
@@ -5765,6 +5785,49 @@
             <location filename="../gui/TrayIcon.qml"></location>
             <source>Exit Moonlight</source>
             <translation>Έξοδος από το Moonlight</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateDialog</name>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>New version available</source>
+            <translation>Διαθέσιμη νέα έκδοση</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Release notes</source>
+            <translation>Αλλαγές</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Skip this version</source>
+            <translation>Παράλειψη έκδοσης</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Cancel download</source>
+            <translation>Ακύρωση λήψης</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Later</source>
+            <translation>Αργότερα</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Update and restart</source>
+            <translation>Ενημέρωση και επανεκκίνηση</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Browser download</source>
+            <translation>Λήψη μέσω περιηγητή</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Could not save your choice. Try again.</source>
+            <translation>Η επιλογή δεν αποθηκεύτηκε. Δοκιμάστε ξανά.</translation>
         </message>
     </context>
 </TS>

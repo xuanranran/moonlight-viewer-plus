@@ -40,6 +40,8 @@ QVariant ComputerModel::data(const QModelIndex& index, int role) const
         return computer->state == NvComputer::CS_ONLINE;
     case PairedRole:
         return computer->pairState == NvComputer::PS_PAIRED;
+    case CanManageStreamLockRole:
+        return computer->canManageStreamLock();
     case BusyRole:
         return computer->currentGameId != 0;
     case WakeableRole:
@@ -54,10 +56,21 @@ QVariant ComputerModel::data(const QModelIndex& index, int role) const
         return static_cast<int>(computer->physicalDisplayMode);
     case SupportsPhysicalDisplayModeRole:
         return computer->supportsPhysicalDisplayMode;
+    case DirectEnrolledRole:
+        return computer->directEnrolled;
+    case QualityAvailableRole:
+        return computer->qualityAvailable();
+    case QualityResultRole:
+        return computer->qualityFresh() ? computer->quality : QVariantMap();
+    case DirectActiveRole:
+        return computer->state == NvComputer::CS_ONLINE && !computer->easyTierAddress.isNull() &&
+               computer->activeAddress == computer->easyTierAddress;
     case DirectConnectingRole:
         return computer->directConnecting;
     case DirectFailuresRole:
         return computer->directFailures;
+    case DirectProbeFailuresRole:
+        return computer->directProbeFailures;
     case DetailsRole: {
         QString state, pairState;
 
@@ -136,6 +149,7 @@ QHash<int, QByteArray> ComputerModel::roleNames() const
     names[NameRole] = "name";
     names[OnlineRole] = "online";
     names[PairedRole] = "paired";
+    names[CanManageStreamLockRole] = "canManageStreamLock";
     names[BusyRole] = "busy";
     names[WakeableRole] = "wakeable";
     names[StatusUnknownRole] = "statusUnknown";
@@ -144,8 +158,13 @@ QHash<int, QByteArray> ComputerModel::roleNames() const
     names[HostUuidRole] = "hostUuid";
     names[PhysicalDisplayModeRole] = "physicalDisplayMode";
     names[SupportsPhysicalDisplayModeRole] = "supportsPhysicalDisplayMode";
+    names[DirectEnrolledRole] = "directEnrolled";
+    names[QualityAvailableRole] = "qualityAvailable";
+    names[QualityResultRole] = "qualityResult";
+    names[DirectActiveRole] = "directActive";
     names[DirectConnectingRole] = "directConnecting";
     names[DirectFailuresRole] = "directFailures";
+    names[DirectProbeFailuresRole] = "directProbeFailures";
 
     return names;
 }

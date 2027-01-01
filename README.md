@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-本开发分支基于 Moonlight V+ 6.6.3，新增原生仅观看模式和可选的网页遥控。请先阅读[观看与遥控使用说明](docs/viewer.zh-CN.md)，其中包含 Windows 便携版构建、键位和配对步骤。下方为上游项目说明，原版下载不含本分支功能。
+本开发分支基于 Moonlight V+ 6.6.4，新增原生仅观看模式和可选的网页遥控。请先阅读[观看与遥控使用说明](docs/viewer.zh-CN.md)，其中包含 Windows 便携版构建、键位和配对步骤。下方为上游项目说明，原版下载不含本分支功能。
 
 ## Moonlight V+ for PC
 

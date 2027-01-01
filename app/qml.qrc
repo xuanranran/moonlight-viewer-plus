@@ -1,12 +1,19 @@
 <RCC>
     <qresource prefix="/">
         <file>gui/main.qml</file>
+        <file>gui/UpdateDialog.qml</file>
+        <file>gui/StreamLockDialog.qml</file>
+        <file>gui/UpdateWorkshop.qml</file>
+        <file>gui/WorkshopScene.js</file>
         <file>gui/TrayCloseState.qml</file>
         <file>gui/TrayIcon.qml</file>
         <file>gui/CloseActionDialog.qml</file>
         <file>gui/Brand.js</file>
         <file>gui/PcView.qml</file>
         <file>gui/DirectConnectionDialog.qml</file>
+        <file>gui/RemoteInvitationDialog.qml</file>
+        <file>gui/StreamQualityDialog.qml</file>
+        <file>gui/StreamQuality.js</file>
         <file>gui/AppView.qml</file>
         <file>gui/SettingsView.qml</file>
         <file>gui/SettingsSearchControl.qml</file>

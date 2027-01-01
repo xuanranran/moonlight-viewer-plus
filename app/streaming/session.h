@@ -127,6 +127,7 @@ public:
 };
 
 class ReconnectBudget;
+class StreamLock;
 
 class Session : public QObject
 {
@@ -144,6 +145,9 @@ public:
                      QString launchDisplayName = QString(),
                      std::optional<bool> launchUseVdd = std::nullopt);
     virtual ~Session();
+    Q_PROPERTY(QObject* streamLock READ streamLock CONSTANT)
+    QObject* streamLock() const;
+    void inheritStreamApproval(const StreamLock& source);
 
     Q_INVOKABLE bool initialize(QQuickWindow* qtWindow, const QSize& decoderLimit);
     Q_INVOKABLE bool followsScreenResolution() const;
@@ -444,6 +448,7 @@ private:
     // Polling may resume while a session is running. Keep all auxiliary
     // control channels on this session's verified media endpoint.
     NvComputer m_SessionHost;
+    StreamLock* m_StreamLock;
     NvComputer* m_Computer;
 #ifdef HAVE_EASYTIER
     std::shared_ptr<EasyTier::Route> m_DirectRoute;

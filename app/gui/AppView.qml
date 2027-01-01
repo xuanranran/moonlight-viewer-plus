@@ -348,8 +348,12 @@ CenteredGridView {
         appModel.computerLost.connect(computerLost)
         activated = true
 
-        // 从服务端加载显示器列表
-        loadDisplays()
+        // 首次打开远程应用列表时不让同步的显示器查询阻塞首屏。
+        // 用户打开显示器选择器时仍会加载，已选中的实体屏幕也要重新核对。
+        if (appModel.usingRemoteConnection() && selectedDisplayId === "")
+            hostPhysicalDisplayMode = appModel.getPhysicalDisplayMode()
+        else
+            loadDisplays()
 
         // Self-heal the running-game indicator in case our cached state
         // drifted from NvComputer's actual currentGameId while we were
@@ -378,6 +382,7 @@ CenteredGridView {
     }
 
     StackView.onDeactivating: {
+        if (lockDialog.visible) lockDialog.reject()
         appModel.computerLost.disconnect(computerLost)
         activated = false
     }
@@ -391,6 +396,22 @@ CenteredGridView {
 
     model: appModel
 
+    StreamLockDialog {
+        id: lockDialog
+    }
+
+    function launchWithLock(params) {
+        const next = params.nextSession || params.session
+        const runningId = appModel.getRunningAppId()
+        lockDialog.request(next.streamLock, function() {
+            if (!appGrid.activated) return
+            // Never quit a different game that started during password entry.
+            if (params.nextSession && runningId !== appModel.getRunningAppId()) return
+            const component = Qt.createComponent(params.nextSession ? "QuitSegue.qml" : "StreamSegue.qml")
+            stackView.push(component.createObject(stackView, params))
+        })
+    }
+
     delegate: NavigableItemDelegate {
         id: appTile
 
@@ -398,7 +419,7 @@ CenteredGridView {
         grid: appGrid
         padding: 0
 
-        property alias appContextMenu: appContextMenuLoader.item
+        menuLoader: appContextMenuLoader
         property alias appNameText: appNameTextLoader.item
 
         // hover / 手柄高亮 / 键盘焦点走同一套视觉，别分三种状态
@@ -708,14 +729,12 @@ CenteredGridView {
                 return
             }
 
-            var component = Qt.createComponent("StreamSegue.qml")
-            var segue = component.createObject(stackView, {
-                                                   "appName": model.name,
-                                                   "boxArtUrl": model.boxart,
-                                                   "session": appModel.createSessionForApp(index, selectedDisplayTarget),
-                                                   "isResume": runningId === model.appid
-                                               })
-            stackView.push(segue)
+            appGrid.launchWithLock({
+                "appName": model.name,
+                "boxArtUrl": model.boxart,
+                "session": appModel.createSessionForApp(index, selectedDisplayTarget),
+                "isResume": runningId === model.appid
+            })
         }
 
         onClicked: {
@@ -728,51 +747,8 @@ CenteredGridView {
             }
         }
 
-        onPressAndHold: {
-            // popup() ensures the menu appears under the mouse cursor
-            if (appContextMenu.popup) {
-                appContextMenu.popup()
-            }
-            else {
-                // Qt 5.9 doesn't have popup()
-                appContextMenu.open()
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.RightButton;
-            onClicked: {
-                parent.pressAndHold()
-            }
-        }
-
-        Keys.onReturnPressed: {
-            // Open the app context menu if activated via the gamepad or keyboard
-            // for running games. If the game isn't running, the above onClicked
-            // method will handle the launch.
-            if (model.running) {
-                // This will be keyboard/gamepad driven so use
-                // open() instead of popup()
-                appContextMenu.open()
-            }
-        }
-
-        Keys.onEnterPressed: {
-            // Open the app context menu if activated via the gamepad or keyboard
-            // for running games. If the game isn't running, the above onClicked
-            // method will handle the launch.
-            if (model.running) {
-                // This will be keyboard/gamepad driven so use
-                // open() instead of popup()
-                appContextMenu.open()
-            }
-        }
-
-        Keys.onMenuPressed: {
-            // This will be keyboard/gamepad driven so use open() instead of popup()
-            appContextMenu.open()
-        }
+        Keys.onReturnPressed: if (model.running) openContextMenu()
+        Keys.onEnterPressed: if (model.running) openContextMenu()
 
         function doQuitGame() {
             quitAppDialog.appName = appModel.getRunningAppName()
@@ -890,7 +866,6 @@ CenteredGridView {
         standardButtons: Dialog.Yes | Dialog.No
 
         function quitApp() {
-            var component = Qt.createComponent("QuitSegue.qml")
             var params = {"appName": appName, "quitRunningAppFn": function() { appModel.quitRunningApp() }}
             if (segueToStream) {
                 // Store the session and app name if we're going to stream after
@@ -898,13 +873,10 @@ CenteredGridView {
                 params.nextAppName = nextAppName
                 params.nextBoxArtUrl = appModel.data(appModel.index(nextAppIndex, 0), boxArtRole)
                 params.nextSession = appModel.createSessionForApp(nextAppIndex, selectedDisplayTarget)
+                appGrid.launchWithLock(params)
+                return
             }
-            else {
-                params.nextAppName = null
-                params.nextBoxArtUrl = ""
-                params.nextSession = null
-            }
-
+            var component = Qt.createComponent("QuitSegue.qml")
             stackView.push(component.createObject(stackView, params))
         }
 

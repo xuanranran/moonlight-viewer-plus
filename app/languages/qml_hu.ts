@@ -1150,13 +1150,23 @@
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disable remote direct connection</source>
-            <translation>Távoli közvetlen kapcsolat letiltása</translation>
+            <source>Remove remote connection</source>
+            <translation>Távoli kapcsolat eltávolítása</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
-            <source>Disabled on this device. An active stream keeps its connection until it ends. To revoke this device's access on the host, remove its authorization in Sunshine.</source>
-            <translation>Ezen az eszközön letiltva. Egy aktív stream a befejezéséig megtartja a kapcsolatát. Az eszköz gazdagéphez való hozzáférésének visszavonásához távolítsa el az engedélyezését a Sunshine-ban.</translation>
+            <source>Remote connection removed. Any active stream will continue until it ends.</source>
+            <translation>A távoli kapcsolat eltávolítva. Az aktív közvetítés a befejezéséig folytatódik.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Check that Sunshine still allows remote access for this device.</source>
+            <translation>Ellenőrizd, hogy a Sunshine továbbra is engedélyezi-e a távoli hozzáférést ennek az eszköznek.</translation>
+        </message>
+        <message>
+            <location filename="../gui/DirectConnectionDialog.qml"></location>
+            <source>Remove the saved credentials for %1 from this device? LAN pairing and authorization on the PC will remain. You will need a new invitation to reconnect remotely.</source>
+            <translation>Eltávolítod a(z) „%1” mentett hitelesítő adatait erről az eszközről? A helyi hálózati párosítás és a számítógépen adott engedély megmarad. Az újabb távoli kapcsolathoz új meghívó kell.</translation>
         </message>
         <message>
             <location filename="../gui/DirectConnectionDialog.qml"></location>
@@ -3344,6 +3354,16 @@
             <location filename="../gui/PcView.qml"></location>
             <source>Retry direct connection</source>
             <translation>Közvetlen kapcsolat újrapróbálása</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Retrying in the background</source>
+            <translation>Újrapróbálkozás a háttérben</translation>
+        </message>
+        <message>
+            <location filename="../gui/PcView.qml"></location>
+            <source>Check remote access</source>
+            <translation>Távoli hozzáférés ellenőrzése</translation>
         </message>
         <message>
             <location filename="../gui/PcView.qml"></location>
@@ -5617,8 +5637,8 @@
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
-            <source>Update available for Moonlight: Version %1</source>
-            <translation>Frissítés érhető el a Moonlighthoz: Verzió %1</translation>
+            <source>Skipped version %1</source>
+            <translation>A(z) %1 verzió kihagyva</translation>
         </message>
         <message>
             <location filename="../gui/main.qml"></location>
@@ -5765,6 +5785,49 @@
             <location filename="../gui/TrayIcon.qml"></location>
             <source>Exit Moonlight</source>
             <translation>Lépjen ki a Moonlight-ből</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateDialog</name>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>New version available</source>
+            <translation>Új verzió érhető el</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Release notes</source>
+            <translation>Változások</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Skip this version</source>
+            <translation>Verzió kihagyása</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Cancel download</source>
+            <translation>Letöltés megszakítása</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Later</source>
+            <translation>Később</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Update and restart</source>
+            <translation>Frissítés és újraindítás</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Browser download</source>
+            <translation>Letöltés böngészőben</translation>
+        </message>
+        <message>
+            <location filename="../gui/UpdateDialog.qml"></location>
+            <source>Could not save your choice. Try again.</source>
+            <translation>A választást nem sikerült menteni. Próbálja újra.</translation>
         </message>
     </context>
 </TS>

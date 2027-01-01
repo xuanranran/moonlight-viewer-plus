@@ -2,7 +2,7 @@
 
 [中文](README.md)
 
-This development branch adds view-only streaming and an optional web console to Moonlight V+ 6.6.3. See the [Viewer+ guide](docs/viewer.md) for portable Windows builds, shortcuts and pairing. The upstream releases described below do not include these additions.
+This development branch adds view-only streaming and an optional web console to Moonlight V+ 6.6.4. See the [Viewer+ guide](docs/viewer.md) for portable Windows builds, shortcuts and pairing. The upstream releases described below do not include these additions.
 
 ## Moonlight V+ for PC
 
